@@ -22,7 +22,9 @@ const HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-/** At most `limit` times per `span` for each key. */
+const CROWD = 40; // so many visitors may stand behind a missing address
+
+/** At most `limit` times per `span` for each address. */
 export class Patience {
   #seen = new Map();
 
@@ -30,10 +32,10 @@ export class Patience {
     Object.assign(this, { limit, span });
   }
 
-  allows(key, now = Date.now()) {
-    const times = (this.#seen.get(key) ?? []).filter((at) => now - at < this.span);
-    if (times.length >= this.limit) return false;
-    this.#seen.set(key, [...times, now]);
+  allows(address, now = Date.now()) {
+    const times = (this.#seen.get(address) ?? []).filter((at) => now - at < this.span);
+    if (times.length >= this.limit * (address ? 1 : CROWD)) return false;
+    this.#seen.set(address, [...times, now]);
     if (this.#seen.size > 5000) this.#seen.delete(this.#seen.keys().next().value);
     return true;
   }
@@ -46,8 +48,16 @@ class WebError extends Error {
   }
 }
 
-/** Where a call comes from. Behind Fly's proxy the last forwarded address is the one the proxy saw itself. */
-const addressOf = ({ headers, socket }) => headers['fly-client-ip'] ?? headers['x-forwarded-for']?.split(',').at(-1).trim() ?? socket.remoteAddress;
+const AT_HOME = /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|^(::1$|f[cde])/i;
+
+/**
+ * Where a call comes from: the last stop on its way that is not one of Fly's own machines. The stops before that one are
+ * only what the caller says. Null when nobody tells, because then everybody would look like the same visitor.
+ */
+export function addressOf({ headers, socket }) {
+  const way = [headers['fly-client-ip'], ...(headers['x-forwarded-for'] ?? '').split(','), socket.remoteAddress];
+  return way.map((stop) => stop?.trim()).findLast((stop) => stop && !AT_HOME.test(stop)) ?? null;
+}
 
 const cookiesOf = ({ headers }) =>
   Object.fromEntries(

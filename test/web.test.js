@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { Pockets } from '../src/pockets.js';
 import { Morning } from '../src/report.js';
 import { Staff } from '../src/staff.js';
-import { createWeb } from '../src/web.js';
+import { Patience, addressOf, createWeb } from '../src/web.js';
 import { openClub } from './club.js';
 
 let club;
@@ -111,6 +111,22 @@ test('his pockets are searched live', async () => {
 
 test('ten wrong keys an hour are enough', async () => {
   let last;
-  for (let i = 0; i < 12; i++) last = await post('/api/staff/in', { key: `guess ${i}` });
+  for (let i = 0; i < 12; i++) last = await post('/api/staff/in', { key: `guess ${i}` }, { 'x-forwarded-for': '203.0.113.7' });
   assert.equal(last.status, 429);
+  assert.equal((await post('/api/staff/in', { key: 'guess' }, { 'x-forwarded-for': '203.0.113.8' })).status, 403);
+});
+
+test('a caller cannot pick an address, and nobody pays for a missing one', () => {
+  const from = (headers, remoteAddress = '10.0.0.9') => addressOf({ headers, socket: { remoteAddress } });
+  assert.equal(from({ 'x-forwarded-for': '198.51.100.1, 203.0.113.7' }), '203.0.113.7', 'the first one is only a claim');
+  assert.equal(from({ 'x-forwarded-for': '203.0.113.7, 172.19.0.2' }), '203.0.113.7', 'the last one is a machine of Fly');
+  assert.equal(from({ 'fly-client-ip': '2001:db8::7' }, 'fdaa::3'), '2001:db8::7');
+  assert.equal(from({}, '203.0.113.7'), '203.0.113.7');
+  assert.equal(from({}), null);
+
+  const patience = new Patience(2);
+  const knocks = (address, times) => Array.from({ length: times }, () => patience.allows(address)).filter(Boolean).length;
+  assert.equal(knocks('203.0.113.7', 9), 2);
+  assert.equal(knocks(null, 9), 9);
+  assert.equal(knocks(null, 99), 71);
 });
