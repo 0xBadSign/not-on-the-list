@@ -66,7 +66,7 @@ The joke is the architecture. Everything the snowman does is something the platf
 
 - **If he turns you away, your words are gone.** They are written down nowhere. Claude reads them to answer you, that is all.
 - If he takes a message or lets you in, your words go to the owner. That is what they were for.
-- He keeps your face (a random number in a cookie), your nickname and one dry note for 30 days. No name, no address. **Forget me** ends it at once.
+- He keeps your face (a random number in a cookie), your nickname and one dry note for 30 days. No name, no address. **Forget me** ends it at once, and the copies he saves in the morning are thrown away after a week.
 - The public log shows a time, a verdict and a reason. Nothing a visitor typed.
 - If somebody needs help, the show stops: no jokes, no receipt, no line in the log. The page shows where to find a help line, and the owner sees it first thing.
 
@@ -114,7 +114,7 @@ Then for real:
    scripts/deploy.sh
    ```
 
-5. Get your key to the back room, where the messages, the morning notes and the guest list are, and open `/staff#` with the key behind it.
+5. Get your key to the back room, where the messages, the morning notes and the guest list are, and open `/staff#` with the key behind it. When you have tried him out, start a new book there.
 
    ```sh
    fly sprites exec -o personal -s not-on-the-list -- node /home/sprite/club/src/ring.js key

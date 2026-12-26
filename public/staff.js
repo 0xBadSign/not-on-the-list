@@ -102,6 +102,19 @@ $('write').onclick = async () => {
   await attempt(async () => show(await call('report', {})));
   $('write').disabled = false;
 };
+// two presses, because there is no way back
+let sure = null;
+$('fresh').onclick = () => {
+  const calm = () => {
+    clearTimeout(sure);
+    sure = null;
+    $('fresh').textContent = 'Start a new book';
+  };
+  if (sure) return calm(), attempt(async () => show(await call('fresh', {})));
+  $('fresh').textContent = 'Yes, forget all of it';
+  sure = setTimeout(calm, 6000);
+  return null;
+};
 $('leave').onclick = () => attempt(async () => (await call('out', {}), location.reload()));
 $('expect').onsubmit = (event) => {
   event.preventDefault();

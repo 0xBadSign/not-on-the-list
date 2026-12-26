@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -149,6 +149,27 @@ test('his memory survives a restart and a broken file', async () => {
     assert.equal((await new Store(path).open()).scarves, 7, 'the copy from before');
   } finally {
     await rm(folder, { recursive: true, maxRetries: 10, retryDelay: 50 }); // Windows lets go of a file when it feels like it
+  }
+});
+
+test('a new book forgets everybody and leaves no copy of the old one', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'gus-'));
+  try {
+    const path = join(folder, 'book.json');
+    const store = new Store(path);
+    const book = await store.open();
+    Object.assign(book, { inbox: [{ id: 1, business: 'Timbuktu' }], guests: { a: { note: 'Timbuktu' } }, scarves: 3, served: 9 });
+    book.list.push({ name: 'Grandma' });
+    book.purse.spent = 0.4;
+    await store.save();
+    await store.startOver();
+    assert.equal(store.book, book, 'everybody who holds the book holds the new one');
+    assert.deepEqual([book.inbox, book.guests, book.scarves, book.served], [[], {}, 0, 0]);
+    assert.equal(book.list[0].name, 'Grandma');
+    assert.equal(book.purse.spent, 0.4, 'nobody gets a new dollar by emptying the book');
+    for (const file of [path, `${path}.old`]) assert.doesNotMatch(await readFile(file, 'utf8'), /Timbuktu/);
+  } finally {
+    await rm(folder, { recursive: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 

@@ -175,6 +175,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
       return book();
     },
     'POST /api/staff/report': async () => (await morning.write(), book()),
+    'POST /api/staff/fresh': async () => (await store.startOver(), book()),
     'POST /api/staff/out': ({ session, request }) => (staff.leave(session), [{ ok: true }, { 'set-cookie': cookie(request, 'staff', '', 0, 'Strict') }]),
   };
 

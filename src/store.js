@@ -48,6 +48,15 @@ export class Store {
     return (this.book = empty(this.now()));
   }
 
+  /** A new book: nobody ever knocked. Who is expected stays, and so do the key to the back room and what was spent. */
+  async startOver() {
+    const { list, staff, purse, saved } = this.book;
+    for (const key of Object.keys(this.book)) delete this.book[key];
+    Object.assign(this.book, this.blank(), { list, staff, purse, saved });
+    await this.save();
+    await this.save(); // the second one overwrites the copy of the old book
+  }
+
   /** Many small changes in a row become one write. The previous file stays as `.old`, in case the power goes. */
   save() {
     this.#dirty ??= new Promise((resolve) => setImmediate(resolve)).then(() => {

@@ -97,6 +97,15 @@ test('the staff entrance needs the key', async () => {
   assert.equal((await (await post('/api/staff/strike', { id: book.list[0].id }, { cookie })).json()).list.length, 0);
   assert.equal((await post('/api/staff/expect', { name: ' ' }, { cookie })).status, 400);
 
+  assert.equal((await post('/api/staff/fresh')).status, 401);
+  await post('/api/staff/expect', { name: 'Grandma' }, { cookie });
+  const visitor = cookieOf(await post('/api/knock'));
+  await post('/api/say', { text: 'I found a bug in your parser, line 42.' }, { cookie: visitor });
+  assert.ok((await (await fetch(`${base}/api/staff/book`, { headers: { cookie } })).json()).inbox.length > 0);
+  const fresh = await (await post('/api/staff/fresh', {}, { cookie })).json();
+  assert.deepEqual([fresh.inbox.length, fresh.list.length], [0, 1]);
+  assert.equal((await (await fetch(`${base}/api/door`, { headers: { cookie: visitor } })).json()).you, null, 'he does not know them any more');
+
   club.staff.newKey();
   assert.equal((await fetch(`${base}/api/staff/book`, { headers: { cookie } })).status, 401, 'a new key throws everybody out');
 });
