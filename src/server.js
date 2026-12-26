@@ -19,6 +19,7 @@ import { doorPrompt, reportPrompt } from './prompts.js';
 import { Proof } from './proof.js';
 import { Purse } from './purse.js';
 import { Morning } from './report.js';
+import { Saves } from './saves.js';
 import { Staff } from './staff.js';
 import { Store } from './store.js';
 import { createWeb } from './web.js';
@@ -60,6 +61,7 @@ const gus =
     : null;
 
 const morning = new Morning({ store, gus, zone });
+const saves = Saves.possible ? new Saves() : null;
 const staff = new Staff(store);
 const web = createWeb({
   house,
@@ -86,8 +88,16 @@ const bell = createServer((socket) => {
   socket.setEncoding('utf8').once('data', async (word) => {
     naps.tick();
     if (word.trim() === 'morning') {
-      const { came, by, note } = await morning.write();
-      return socket.end(`${came} came. (${by}) ${note}\n`);
+      const { came, by, note, date } = await morning.write();
+      await store.save();
+      socket.end(`${came} came. (${by}) ${note}\n`);
+      try {
+        const copies = await saves?.save(date);
+        if (copies) store.book.saved = { at: new Date().toISOString(), copies };
+      } catch (error) {
+        console.error(`not saved: ${error.message}`);
+      }
+      return store.save();
     }
     if (word.trim() === 'key') return socket.end(`${staff.newKey()}\n`);
     return socket.end('What?\n');

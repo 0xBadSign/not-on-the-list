@@ -11,6 +11,7 @@ import { Pockets } from '../src/pockets.js';
 import { doorMessage, doorPrompt } from '../src/prompts.js';
 import { Purse, priceOf } from '../src/purse.js';
 import { Morning } from '../src/report.js';
+import { Saves } from '../src/saves.js';
 import { Store } from '../src/store.js';
 import { spoken, tidy } from '../src/text.js';
 import { openClub } from './club.js';
@@ -162,4 +163,24 @@ test('the phone gets clean JSON whatever somebody typed, stops at a limit and ne
   const dead = new Phone({ url: 'http://phone', body: '{"text":"$TEXT"}', zone: 'UTC', fetch: async () => { throw new Error('no line'); } });
   assert.equal(await dead.ring('hello?'), false);
   assert.throws(() => new Phone({ url: 'http://phone', body: '{"text":"hi"}' }), /TEXT/);
+});
+
+test('he saves himself when the alarm is over, and keeps the last seven mornings and everything that is not his', async () => {
+  let ringing = 2;
+  let checkpoints = [{ local_id: 'v0', name: 'before I touched anything', created_at: 0 }];
+  const run = async (tool, [, what, ...rest]) => {
+    if (what === 'create') {
+      if (ringing-- > 0) throw new Error('sprite_operation_in_progress');
+      checkpoints.unshift({ local_id: `v${checkpoints[0].created_at + 1}`, name: rest[1], created_at: checkpoints[0].created_at + 1 });
+    }
+    if (what === 'delete') checkpoints = checkpoints.filter(({ local_id: id }) => id !== rest[0]);
+    return { stdout: JSON.stringify(what === 'list' ? { checkpoints } : {}) };
+  };
+  const saves = new Saves({ run, wait: 1, tries: 3 });
+  let copies;
+  for (let day = 10; day < 20; day++) copies = await saves.save(`2026-12-${day}`);
+  assert.equal(copies, 7);
+  assert.deepEqual(checkpoints.map(({ name }) => name), [...Array(7).keys()].map((i) => `morning 2026-12-${19 - i}`).concat('before I touched anything'));
+  ringing = 5;
+  await assert.rejects(saves.save('2026-12-20'), /in_progress/);
 });

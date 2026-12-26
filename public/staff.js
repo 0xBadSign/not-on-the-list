@@ -55,13 +55,15 @@ function expected({ id, name, github, word, until, came }) {
   );
 }
 
-function show({ sign, inbox, list, reports }) {
+function show({ sign, inbox, list, reports, saved }) {
   $('key').hidden = true;
   $('room').hidden = false;
   document.title = `Back room, ${sign}`;
   const unread = inbox.filter(({ read }) => !read).length;
   $('hello').textContent = unread ? `${unread} ${unread === 1 ? 'person is' : 'people are'} waiting for you. The others are not your problem.` : 'Nothing is waiting for you. Go back to bed.';
   showNote(reports);
+  $('saved').hidden = !saved;
+  if (saved) $('saved').textContent = `He was saved on ${when(saved.at)}, memory and all. ${saved.copies === 1 ? 'There is one morning' : `There are ${saved.copies} mornings`} to go back to.`;
   // what was not read yet, and there: who needed help, then who got in
   const order = ({ read, kind, reason }) => (read ? 3 : 0) + (reason === 'trouble' ? 0 : kind === 'in' ? 1 : 2);
   $('inbox').replaceChildren(...(inbox.length ? inbox.toSorted((a, b) => order(a) - order(b)).map(message) : [h('p', {}, 'The table is empty. He is good at this.')]));

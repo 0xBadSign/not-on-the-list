@@ -144,6 +144,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     inbox: store.book.inbox.slice(-100).reverse().map(({ face, ...message }) => message),
     list: list.view(),
     reports: store.book.reports.slice(-7).reverse(),
+    saved: store.book.saved,
   });
   /** Only for the owner. */
   const employees = {

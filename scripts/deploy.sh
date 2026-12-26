@@ -25,7 +25,7 @@ echo "Packing"
 box=$(mktemp -d)
 trap 'rm -rf "$box"' EXIT
 # everything travels in the box, because once he is locked in he cannot download anything
-tar czf "$box/club.tgz" --exclude='*.map' --exclude='*.d.ts' --exclude='*.d.mts' src public scripts/morning.sh package.json node_modules
+tar czf "$box/club.tgz" --exclude='*.map' --exclude='*.d.ts' --exclude='*.d.mts' src public package.json node_modules
 cp "$SETTINGS" "$box/env"
 
 echo "Carrying it over"
@@ -43,7 +43,8 @@ echo "Opening the door"
 inside "curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8080/ && ps -eo lstart,cmd | grep '[s]rc/server.js'"
 
 echo "Setting the alarm for the morning note"
-alarm=(--exec --after sleep_if_woken --timeout 2m -- /bin/bash -lc "bash $CLUB/scripts/morning.sh")
+# after the note he saves himself, so nobody sends him back to sleep at once. He dozes off on his own
+alarm=(--exec --after none --timeout 2m -- /bin/bash -lc "cd $CLUB && node src/ring.js morning")
 if "$FLY" sprites automations get -o "$ORG" "$SPRITE" morning > /dev/null 2>&1; then
   "$FLY" sprites automations update -o "$ORG" "$SPRITE" morning "${alarm[@]}"
 else

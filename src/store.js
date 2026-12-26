@@ -16,6 +16,7 @@ const empty = (now) => ({
   inbox: [], // what reaches the owner
   list: [], // who is expected
   reports: [], // one per morning
+  saved: null, // when the whole Sprite was saved, and how many copies there are
   scarves: 0,
   naps: [],
   purse: { day: '', spent: 0, guests: 0, total: 0 },
