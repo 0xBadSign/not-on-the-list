@@ -89,6 +89,7 @@ const bell = createServer((socket) => {
   socket.setEncoding('utf8').once('data', async (word) => {
     naps.tick();
     if (word.trim() === 'morning') {
+      guests.clearTheStep();
       const { came, by, note, date } = await morning.write();
       await store.save();
       socket.end(`${came} came. (${by}) ${note}\n`);

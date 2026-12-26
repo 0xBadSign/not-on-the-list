@@ -239,3 +239,15 @@ test('silence and strangers with invented cookies do no harm', async () => {
   assert.equal((await doorman.say(face, ' \u200b\n ')).linesLeft, 3);
   assert.equal(doorman.gift(face, 'toString').closed, 'gone');
 });
+
+test('who walks away in the middle takes their words with them', async () => {
+  const { book, doorman, later } = openClub();
+  const { face } = doorman.knock();
+  await doorman.say(face, 'Hello from Timbuktu');
+  assert.match(JSON.stringify(book), /Timbuktu/, 'he has to know what was said so far');
+  later(11);
+  doorman.knock();
+  assert.doesNotMatch(JSON.stringify(book), /Timbuktu/);
+  assert.equal((await doorman.say(face, 'Still there?')).closed, 'gone');
+  assert.equal(doorman.knock(face).face, face, 'the face he still knows');
+});

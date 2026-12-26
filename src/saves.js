@@ -1,5 +1,5 @@
 // Every morning after the note the whole Sprite is saved, him and his memory. If a night ever goes wrong, this brings
-// yesterday's snowman back: fly sprites checkpoint restore
+// yesterday's snowman back: fly sprites restore
 //
 // He does this himself and not the alarm, because a Sprite cannot be saved while its alarm is still ringing.
 

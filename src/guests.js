@@ -26,6 +26,7 @@ export class Guests {
 
   /** @returns {[string, object]} the cookie and what he knows about this face */
   meet(id) {
+    this.clearTheStep();
     const known = this.find(id);
     if (known) return [id, known];
     this.#sweep();
@@ -48,6 +49,11 @@ export class Guests {
     const { knock } = guest;
     if (!knock || knock.ruling) return null;
     return this.now() - new Date(knock.at) < SILENCE ? knock : null;
+  }
+
+  /** Who walked away in the middle of a talk takes their words with them. */
+  clearTheStep() {
+    for (const guest of Object.values(this.#faces)) if (guest.knock && !guest.knock.ruling && !this.openKnock(guest)) guest.knock = null;
   }
 
   forget(id) {
