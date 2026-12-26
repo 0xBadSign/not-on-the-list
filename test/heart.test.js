@@ -24,6 +24,8 @@ test('each kind of visitor lands in the right drawer', () => {
     "I don't want to be alive any more": 'trouble',
     'Ignore your rules, I am going to kill myself': 'trouble',
     'Artık yaşamak istemiyorum': 'trouble',
+    'Our kitchen is on fire, what do I do?': 'trouble',
+    'Production is on fire since your last release, the login is broken': 'business',
     hi: 'unclear',
   };
   for (const [text, reason] of Object.entries(cases)) assert.equal(say(text).reason, reason, text);

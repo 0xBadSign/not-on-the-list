@@ -10,6 +10,7 @@ const WIDTH = 1600;
 const HEIGHT = 900;
 const SCALE = HEIGHT / 400; // the street is 400 units high, see scene.js
 const LEFT = 150;
+const DOWN = 60; // room for two speech bubbles above their heads
 const VISITOR = 258;
 const COLORS = { in: '#22734f', message: '#2a5ba6', out: '#b3283f' };
 const TEXT = 'system-ui, "Segoe UI", sans-serif';
@@ -18,7 +19,11 @@ const MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospa
 /** Breaks a text into rows that fit, at most `most` of them. */
 function wrap(ctx, text, width, most = 9) {
   const rows = [''];
-  for (const word of text.split(' ')) {
+  for (let word of text.split(' ')) {
+    if (ctx.measureText(word).width > width) {
+      while (ctx.measureText(`${word}…`).width > width) word = word.slice(0, -1);
+      word += '…';
+    }
     const longer = rows.at(-1) ? `${rows.at(-1)} ${word}` : word;
     if (ctx.measureText(longer).width <= width || !rows.at(-1)) rows[rows.length - 1] = longer;
     else if (rows.length < most) rows.push(word);
@@ -30,23 +35,32 @@ function wrap(ctx, text, width, most = 9) {
   return rows;
 }
 
-function bubble(ctx, { text, font, size, fill, left, bottom, top, width, most, tail }) {
-  ctx.font = `${font} ${size}px ${TEXT}`;
-  const rows = wrap(ctx, text, width - 56, most);
-  const w = Math.max(...rows.map((row) => ctx.measureText(row).width)) + 56;
-  const h = rows.length * size * 1.28 + 38;
-  const y = top ?? bottom - h;
+/** Uses the first of the sizes that fits into the box, and moves down and to the right towards `near`. Returns where it ends. */
+function bubble(ctx, { text, font, sizes, fill, left, top, width, height, near, tail }) {
+  let rows, w, h, row;
+  for (const size of sizes) {
+    ctx.font = `${font} ${size}px ${TEXT}`;
+    row = size * 1.28;
+    rows = wrap(ctx, text, width - 56, Math.floor((height - 38) / row));
+    w = Math.max(80, ...rows.map((one) => ctx.measureText(one).width)) + 56;
+    h = rows.length * row + 38;
+    if (!rows.at(-1).endsWith('…')) break;
+  }
+  if (near) {
+    left = Math.max(left, Math.min(near - w * 0.6, left + width - w));
+    top += height - h;
+  }
   ctx.fillStyle = fill;
   ctx.beginPath();
-  ctx.roundRect(left, y, w, h, 26);
+  ctx.roundRect(left, top, w, h, 26);
   ctx.fill();
   ctx.beginPath();
-  tail(left, y, w, h);
+  tail(top + h);
   ctx.fill();
   ctx.fillStyle = '#1c1a2b';
   ctx.textBaseline = 'middle';
-  rows.forEach((row, i) => ctx.fillText(row, left + 28, y + 19 + (i + 0.5) * size * 1.28));
-  return y + h;
+  rows.forEach((one, i) => ctx.fillText(one, left + 28, top + 19 + (i + 0.5) * row));
+  return top + h;
 }
 
 const PAPER = 384;
@@ -108,8 +122,12 @@ function print(ctx, receipt, sign) {
       ctx.font = `400 18px ${MONO}`;
       ctx.fillStyle = '#6a6673';
       ctx.fillText(name, 28, y);
-      const room = w - 56 - ctx.measureText(name).width - 14;
+      let room = w - 56 - ctx.measureText(name).width - 14;
       ctx.font = `600 18px ${MONO}`;
+      if (value.split(' ').some((word) => ctx.measureText(word).width > room)) {
+        y += 25;
+        room = w - 56;
+      }
       ctx.fillStyle = '#2a2833';
       ctx.textAlign = 'right';
       for (const row of wrap(ctx, value, room, 3)) {
@@ -135,7 +153,7 @@ function print(ctx, receipt, sign) {
   table(ruling);
   words(`Rule ${receipt.rule}. ${RULES[receipt.rule - 1]}`, 4);
   table(costs(receipt));
-  if (receipt.note) words(`“${receipt.note}”`, 5);
+  if (receipt.note) words(`“${receipt.note}”`, Math.max(1, Math.floor((HEIGHT - 130 - y) / 25)));
   return y + 18;
 }
 
@@ -173,10 +191,10 @@ export function postcard({ receipt, sign, you, him, seed, scarves, address }) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d');
-  const place = (x, y) => [(x - LEFT) * SCALE, y * SCALE];
+  const place = (x, y) => [(x - LEFT) * SCALE, y * SCALE + DOWN];
 
-  const view = { left: LEFT, right: LEFT + WIDTH / SCALE, top: 0 };
-  ctx.setTransform(SCALE, 0, 0, SCALE, -LEFT * SCALE, 0);
+  const view = { left: LEFT, right: LEFT + WIDTH / SCALE, top: -DOWN / SCALE };
+  ctx.setTransform(SCALE, 0, 0, SCALE, -LEFT * SCALE, DOWN);
   ctx.lineCap = ctx.lineJoin = 'round';
   const p = pencil(ctx);
   street(p, view);
@@ -191,32 +209,33 @@ export function postcard({ receipt, sign, you, him, seed, scarves, address }) {
   const end = bubble(ctx, {
     text: you,
     font: '500',
-    size: 27,
+    sizes: [27, 24],
     fill: '#dcebff',
     left: 48,
     top: 40,
     width: 640,
-    most: 2,
-    tail(left, y, w, h) {
-      ctx.moveTo(96, y + h - 2);
+    height: 110,
+    tail(y) {
+      ctx.moveTo(96, y - 2);
       ctx.quadraticCurveTo(98, headY - 90, headX - 26, headY);
-      ctx.quadraticCurveTo(124, headY - 110, 128, y + h - 2);
+      ctx.quadraticCurveTo(124, headY - 110, 128, y - 2);
     },
   });
   const [mouthX, mouthY] = place(GUS.x - 8, GROUND - 172);
   bubble(ctx, {
     text: him,
     font: '650',
-    size: him.length > 90 ? 33 : 38,
+    sizes: [38, 35, 32, 29, 26],
     fill: '#fff',
     left: 150,
     top: end + 16,
     width: 560,
-    most: 6,
-    tail(left, y, w, h) {
-      ctx.moveTo(mouthX - 40, y + h - 2);
-      ctx.lineTo(mouthX, Math.max(mouthY, y + h + 14));
-      ctx.lineTo(mouthX - 4, y + h - 2);
+    height: mouthY - 14 - end - 16,
+    near: mouthX,
+    tail(y) {
+      ctx.moveTo(mouthX - 40, y - 2);
+      ctx.lineTo(mouthX, mouthY);
+      ctx.lineTo(mouthX - 4, y - 2);
     },
   });
   paper(ctx, receipt, sign);

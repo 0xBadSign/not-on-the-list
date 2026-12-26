@@ -169,15 +169,20 @@ h2 .tube {
   opacity: 0;
   transform: translate(-50%, calc(-100% - 2px)) scale(0.9);
   transform-origin: calc(50% + var(--tail)) 100%;
-  transition:
-    opacity 0.16s,
-    transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
   pointer-events: none;
 }
 
+/* It pops up, but it is gone at once: the other one is already talking. */
 .bubble.shown {
   opacity: 1;
   transform: translate(-50%, calc(-100% - 10px));
+  transition:
+    opacity 0.16s,
+    transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.bubble.long {
+  max-width: min(410px, 58vw);
 }
 
 .bubble::after {

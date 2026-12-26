@@ -52,7 +52,7 @@ scene.onmove = placeBubbles;
 
 function show(who, words, look = '') {
   const bubble = bubbles[who];
-  bubble.className = `bubble ${who} ${look}`;
+  bubble.className = `bubble ${who} ${look} ${words.length > 95 ? 'long' : ''}`;
   bubble.textContent = words;
   placeBubbles();
   requestAnimationFrame(() => bubble.classList.add('shown'));
@@ -108,7 +108,7 @@ async function only(action) {
 async function knock() {
   $('said').replaceChildren();
   $('receipt').replaceChildren();
-  for (const id of ['knock', 'after', 'prove', 'leave', 'help']) $(id).hidden = true;
+  for (const id of ['knock', 'after', 'keep', 'prove', 'leave', 'help']) $(id).hidden = true;
   $('receipt').hidden = false;
   hush();
   scene.shut();
@@ -208,7 +208,7 @@ function print(receipt) {
 
 /** What one can still do after the ruling. */
 function offer({ verdict, wish }) {
-  $('after').hidden = false;
+  $('after').hidden = $('keep').hidden = false;
   $('leave').hidden = verdict === 'out';
   if (verdict !== 'out') {
     const inside = verdict === 'in';
@@ -386,7 +386,7 @@ $('forget').onclick = () =>
   only(async () => {
     const { him } = await door.forget();
     coat = readCoat(true);
-    for (const id of ['leave', 'prove']) $(id).hidden = true;
+    for (const id of ['leave', 'prove', 'keep']) $(id).hidden = true;
     $('receipt').replaceChildren();
     $('said').replaceChildren();
     await heSays(him);
