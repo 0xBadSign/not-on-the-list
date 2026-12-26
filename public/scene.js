@@ -226,11 +226,11 @@ export class Scene {
     this.#wake();
   }
 
-  /** Moves his mouth for as long as it takes to say this. Whoever interrupts him speaks for himself. */
-  async talk(words, ms = Math.min(2600, 300 + words.length * 34)) {
+  /** Moves his mouth until this is said. Whoever interrupts him speaks for himself. */
+  async talk(words, said = wait(Math.min(2600, 300 + words.length * 34))) {
     const line = {};
     this.set({ talk: line });
-    await wait(ms);
+    await said;
     if (this.state.talk === line) this.set({ talk: false });
   }
 

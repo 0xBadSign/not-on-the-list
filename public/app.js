@@ -11,11 +11,11 @@ import { Present } from './present.js';
 import { printReceipt } from './receipt.js';
 import { Scene } from './scene.js';
 import { Sound } from './sound.js';
+import { PACE } from './speaker.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DOZES_OFF_AFTER = 45_000;
-const PACE = { gus: 0.92, dj: 1.16 }; // so much snow makes a voice slow and deep. A penguin is the other way round
 
 const scene = new Scene({ canvas: $('street'), stage: $('stage'), floor: $('floor') });
 const sound = new Sound({ clock: () => scene.now, room: () => scene.state });
@@ -77,27 +77,29 @@ function youSay(words) {
   writeDown('you', words, 'You');
 }
 
-/** One speaks at a time. What was said before is written down under the street. Without a recording he mumbles. */
-function heSays(words, { book = false, recording = null } = {}) {
+/** One speaks at a time. What was said before is written down under the street. Without a voice he mumbles. */
+function heSays(words, { book = false, voice = null } = {}) {
   const { inside } = scene.state;
   hush('you');
   show('him', words, book ? 'book' : '');
   writeDown(book ? 'him book' : 'him', words, book ? 'Rule' : inside ? 'DJ' : 'Gus');
-  if (recording) return scene.talk(words, sound.speak(recording, inside ? PACE.dj : PACE.gus) * 1000);
+  if (voice) return scene.talk(words, sound.speak(voice, inside ? PACE.dj : PACE.gus));
   sound.mumble(words, { voice: inside ? 260 : 88 });
   return scene.talk(words);
 }
 
-/** Whoever listens gets words and voice together, so the voice is fetched before he opens his mouth. */
+/** Whoever listens gets words and voice together: he opens his mouth when he can say the first of them. Not after three seconds, then he mumbles. */
+const ready = async (voice) => ((await Promise.race([voice?.[0], wait(3000)])) ? voice : null);
+
+/** Has everything recorded that he is about to say. */
 async function voiceFor({ voice }) {
-  if (!voice || !sound.on) return {};
-  const recording = (line, who) => line && sound.fetch(`/api/voice?line=${line}&who=${who}`);
-  const him = await Promise.race([recording(voice.him, scene.state.inside ? 'dj' : 'gus'), wait(3000)]);
-  return { him, then: recording(voice.then, 'gus'), welcome: recording(voice.welcome, 'dj') };
+  if (!voice) return {};
+  const [him, then, welcome] = [sound.fetch(voice.him, scene.state.inside ? 'dj' : 'gus'), sound.fetch(voice.then, 'gus'), sound.fetch(voice.welcome, 'dj')];
+  return { him: await ready(him), then, welcome };
 }
 
 /** For everything that is over after one line. */
-const reply = async (answer) => heSays(answer.him, { recording: (await voiceFor(answer)).him });
+const reply = async (answer) => heSays(answer.him, { voice: (await voiceFor(answer)).him });
 
 async function listenIn(on) {
   aloud = on;
@@ -182,7 +184,7 @@ async function knock() {
     sound.knock();
     const [answer] = await Promise.all([door.knock(), scene.knock()]);
     const [{ him }] = await Promise.all([voiceFor(answer), scene.getUp()]);
-    heSays(answer.him, { recording: him });
+    heSays(answer.him, { voice: him });
     if (answer.closed) return closed();
     inConversation = true;
     showLines(answer.linesLeft);
@@ -225,7 +227,7 @@ async function say(words) {
     scene.think(false);
   }
   if (answer.help) return help(answer);
-  const spoken = heSays(answer.him, { recording: voice.him });
+  const spoken = heSays(answer.him, { voice: voice.him });
   if (answer.linesLeft !== undefined) showLines(answer.linesLeft);
   if (answer.closed) return closed();
   if (!answer.receipt) return openMouth(true);
@@ -233,7 +235,7 @@ async function say(words) {
   await spoken;
   if (answer.then) {
     await wait(500);
-    await heSays(answer.then, { book: true, recording: await voice.then });
+    await heSays(answer.then, { book: true, voice: await ready(voice.then) });
   }
   await rule(answer.receipt, voice);
 }
@@ -271,7 +273,7 @@ async function enterParty({ no }, { welcome }) {
   await wait(700);
   hush();
   await scene.letIn(() => showTitle('inside'));
-  heSays(pick(WELCOME, no), { recording: await welcome });
+  heSays(pick(WELCOME, no), { voice: await ready(welcome) });
 }
 
 async function leaveParty() {
@@ -347,7 +349,7 @@ async function checkWord() {
   scene.think(true);
   const { login, receipt, ...answer } = await door.proved().finally(() => scene.think(false));
   const voice = await voiceFor(answer);
-  const spoken = heSays(answer.him, { recording: voice.him });
+  const spoken = heSays(answer.him, { voice: voice.him });
   if (!login) return;
   $('prove').hidden = true;
   if (!receipt) return;

@@ -104,7 +104,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     proved: new Patience(20),
     pockets: new Patience(12),
     key: new Patience(10),
-    voice: new Patience(200),
+    voice: new Patience(500),
     hear: new Patience(40),
   };
   let lastSearch = { at: 0, result: null };
@@ -121,12 +121,12 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     if (!patience[what].allows(addressOf(request))) throw new WebError(429, 'Slow down. He is made of snow.');
   };
 
-  /** With a voice, everything he says comes with a ticket to hear it. Not when somebody needs help: then the show is over. */
+  /** With a voice, everything he says comes with tickets to hear it. Not when somebody needs help: then the show is over. */
   const withTickets = (answer) => {
     if (!voice || !answer.him || answer.help) return answer;
     const { him, then, receipt } = answer;
     const welcome = receipt?.verdict === 'in' ? pick(WELCOME, receipt.no) : null;
-    return { ...answer, voice: { him: voice.ticket(him), then: voice.ticket(then), welcome: voice.ticket(welcome) } };
+    return { ...answer, voice: { him: voice.tickets(him), then: voice.tickets(then), welcome: voice.tickets(welcome) } };
   };
 
   /** Everybody may come in here. `face` is the cookie, `body` what was sent. */
@@ -185,7 +185,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
   };
 
   /** With a voice, the newest note can also be listened to, line by line. */
-  const readable = (report, i) => (voice && i === 0 ? { ...report, voice: report.note.split('\n').map((line) => voice.ticket(line)) } : report);
+  const readable = (report, i) => (voice && i === 0 ? { ...report, voice: report.note.split('\n').map((line) => voice.tickets(line)) } : report);
 
   const book = () => ({
     owner: house.owner,

@@ -130,7 +130,7 @@ If a night goes wrong, `fly sprites checkpoint list` shows the mornings you can 
 
 Two things are off until you want them, both in [.env.example](.env.example):
 
-- **A voice and ears** (`VOICE_URL`), through a Deepgram connector. He says his lines out loud, visitors can talk instead of type, and in the morning he reads you the note if you would rather stay in bed. He only reads what he has just said in writing, so nobody gets a free reading machine out of him. Deepgram is told not to train on any of it, and the recordings are not kept.
+- **A voice and ears** (`VOICE_URL`), through a Deepgram connector. He says his lines out loud, visitors can talk instead of type, and in the morning he reads you the note if you would rather stay in bed. A connector hands over a recording in one piece, so he has every sentence recorded on its own, all of them at once, and starts with the first while the last is still being made. He only reads what he has just said in writing, so nobody gets a free reading machine out of him. Deepgram is told not to train on any of it, and the recordings are not kept.
 - **A line to your phone** (`RING_URL`), through any connector that takes JSON. It rings when somebody gets in.
 
 ## How he is built
@@ -142,7 +142,7 @@ public/brain/   the rule book, his lines, and what he knows by heart. The browse
 public/         the page: scene, drawings, neon letters, sound, receipts
 src/doorman.js  who gets in, and the only place where the model meets the rules
 src/gus.js      his head: one call to Claude, strict JSON back, two looks at GitHub at most
-src/voice.js    his voice and his ears, if he has any
+src/voice.js    his voice and his ears, if he has any (public/speaker.js moves his mouth to it)
 src/prompts.js  everything he is told. The page shows it to anybody who asks
 src/pockets.js  the live search
 understudy/     the same doorman, running in your browser when there is no computer behind him

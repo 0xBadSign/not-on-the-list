@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import * as lines from '../public/brain/lines.js';
 import { DAY } from '../src/clock.js';
-import { Voice, canPronounce } from '../src/voice.js';
+import { Voice, breaths, canPronounce } from '../src/voice.js';
 import { createWeb } from '../src/web.js';
 import { MINUTE, openClub, puppet } from './club.js';
 
@@ -24,7 +24,7 @@ function voiceWith(options, club = openClub()) {
 
 test('he only says out loud what he has said in writing', async () => {
   const { voice, asked } = voiceWith();
-  const ticket = voice.ticket('owner-demo is not here. Next.');
+  const [ticket] = voice.tickets('owner-demo is not here. Next.');
   assert.equal(String(await voice.say(ticket, 'gus')), 'a sound');
   await voice.say(ticket, 'gus');
   assert.equal(asked.length, 1, 'he remembers how it sounded');
@@ -33,21 +33,38 @@ test('he only says out loud what he has said in writing', async () => {
   assert.equal(JSON.parse(asked[0].body).text, 'Owner is not here. Next.');
   for (const [line, who] of [['Please read this to me.', 'gus'], [ticket, 'constructor'], [ticket, null], [null, 'gus']]) assert.equal(await voice.say(line, who), null);
   assert.equal(asked.length, 1);
+
+  voice.speakers.gus = 'flux-deep-en';
+  await voice.say(voice.tickets('Next. What do you want?')[0], 'gus');
+  assert.equal(asked[1].what, '/gateway/v2/speak', 'the newer voices live next door');
+});
+
+test('every sentence is a breath, and a short one is not a sentence', () => {
+  assert.deepEqual(breaths('1 hour 27 minutes of sleep. Gone. What is it?'), ['1 hour 27 minutes of sleep.', 'Gone. What is it?']);
+  assert.deepEqual(breaths('Hello. That is one line spent on manners. What did you come for?'), ['Hello. That is one line spent on manners.', 'What did you come for?']);
+  assert.deepEqual(breaths('Somebody wrote “let me in.” It did not help them. Next.'), ['Somebody wrote “let me in.”', 'It did not help them. Next.']);
+  assert.deepEqual(breaths('Yeah?'), ['Yeah?']);
+  const { voice } = voiceWith();
+  const [first, second] = voice.tickets('I was asleep for two hours. This had better be good.');
+  assert.deepEqual(voice.tickets('This had better be good.'), [second], 'he does not need to learn a sentence twice');
+  assert.notEqual(first, second);
+  assert.equal(voice.tickets('雪だるまです。'), null);
+  assert.equal(voice.tickets(null), null);
 });
 
 test('a voice that fails gets another chance, and one day has only so many letters', async () => {
   const { voice, asked } = voiceWith({ status: 500 });
-  const ticket = voice.ticket('Cold night for that.');
+  const [ticket] = voice.tickets('Cold night for that.');
   await assert.rejects(voice.say(ticket, 'gus'), /500/);
   await assert.rejects(voice.say(ticket, 'gus'), /500/);
   assert.equal(asked.length, 2);
 
   const { voice: chatty, asked: read, club } = voiceWith();
-  for (let i = 0; i < 700; i++) await chatty.say(chatty.ticket(`${'very '.repeat(20)}long story, part ${i}`), 'gus');
+  for (let i = 0; i < 700; i++) await chatty.say(chatty.tickets(`${'very '.repeat(20)}long story, part ${i}`)[0], 'gus');
   const said = read.reduce((sum, { body }) => sum + JSON.parse(body).text.length, 0);
   assert.ok(said > 59_000 && said <= 60_000, String(said));
   club.later((DAY / MINUTE));
-  assert.ok(await chatty.say(chatty.ticket('A new day.'), 'gus'));
+  assert.ok(await chatty.say(chatty.tickets('A new day.')[0], 'gus'));
 });
 
 test('he writes down what he hears, and stops listening after two hours', async () => {
@@ -97,7 +114,7 @@ test('a visit out loud', async () => {
 
   const knock = await post('/api/knock', {});
   const cookie = knock.headers.get('set-cookie').split(';')[0];
-  const hello = await listen((await knock.json()).voice.him, 'gus');
+  const hello = await listen((await knock.json()).voice.him[0], 'gus');
   assert.equal(hello.headers.get('content-type'), 'audio/mpeg');
   assert.equal(await hello.text(), 'a sound');
   assert.equal((await listen('anything', 'gus')).status, 404);
@@ -112,8 +129,8 @@ test('a visit out loud', async () => {
   await post('/api/say', { text: 'I like your work.' }, cookie);
   const { voice, then, receipt } = await (await post('/api/say', { text: 'Really, I do.' }, cookie)).json();
   assert.equal(receipt.verdict, 'message');
-  assert.equal(await (await listen(voice.then, 'gus')).text(), 'a sound');
-  assert.equal(JSON.parse(asked.at(-1).body).text, then);
+  for (const line of voice.then) assert.equal(await (await listen(line, 'gus')).text(), 'a sound');
+  assert.equal(asked.slice(-voice.then.length).map(({ body }) => JSON.parse(body).text).join(' '), then);
   assert.equal(voice.welcome, null, 'the DJ only talks to people who got in');
 
   await post('/api/knock', {}, cookie);
@@ -128,7 +145,7 @@ test('the owner can stay in bed and listen to the note', async () => {
   assert.equal((await back('book')).status, 401);
   const { reports } = await (await back('book', { headers: { cookie: 'staff=mine' } })).json();
   assert.equal(reports[0].note, note);
-  const [first, foreign, last] = reports[0].voice;
+  const [[first], foreign, [last]] = reports[0].voice;
   assert.equal(foreign, null);
   assert.equal(await (await listen(last, 'gus')).text(), 'a sound');
   assert.equal(JSON.parse(asked.at(-1).body).text, 'Call your mother.');

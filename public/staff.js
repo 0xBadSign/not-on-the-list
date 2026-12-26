@@ -3,6 +3,7 @@
 import { REASONS } from './brain/rulebook.js';
 import { h } from './dom.js';
 import { bend } from './neon.js';
+import { PACE, Speaker } from './speaker.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,13 +18,12 @@ const when = (at) => new Date(at).toLocaleString('en-GB', { weekday: 'short', da
 
 // ---- the note, for people who are still in bed ----
 
-const PACE = 0.92; // as slow and deep as at the door
-const voice = Object.assign(new Audio(), { preservesPitch: false, defaultPlaybackRate: PACE });
+let speaker = null; // browsers only allow one after a click
 let reading = null;
 
 function hush() {
   reading = null;
-  voice.pause();
+  speaker?.quiet();
   $('aloud').textContent = 'Read it to me';
   for (const line of $('note').querySelectorAll('.aloud')) line.classList.remove('aloud');
 }
@@ -33,20 +33,23 @@ async function readOut(tickets) {
   if (reading) return hush();
   const mine = (reading = {});
   $('aloud').textContent = 'Quiet, please';
-  const lines = [...$('note').querySelectorAll('p')];
+  if (!speaker) {
+    const ctx = new AudioContext();
+    speaker = new Speaker(ctx, ctx.destination);
+  }
+  const lines = [...$('note').querySelectorAll('p')].map((paper, i) => ({ paper, tickets: tickets[i] })).filter((line) => line.tickets); // his voice only knows English
+  const fetch = (line) => line && (line.voice ??= speaker.fetch(line.tickets, 'gus'));
   try {
-    for (const [i, ticket] of tickets.entries()) {
-      if (!ticket) continue; // his voice only knows English
-      voice.src = `/api/voice?line=${ticket}&who=gus`;
-      await voice.play();
+    for (const [i, line] of lines.entries()) {
+      const voice = fetch(line);
+      fetch(lines[i + 1]);
+      const heard = await voice[0];
       if (reading !== mine) return;
-      lines[i].classList.add('aloud');
-      await new Promise((resolve) => (voice.onpause = resolve));
-      if (reading !== mine) return;
-      lines[i].classList.remove('aloud');
+      if (!heard) throw new Error('He has lost his voice. You will have to read it yourself.');
+      line.paper.classList.add('aloud');
+      if (!(await speaker.say(voice, PACE.gus))) return;
+      line.paper.classList.remove('aloud');
     }
-  } catch {
-    if (reading === mine) throw new Error('He has lost his voice. You will have to read it yourself.');
   } finally {
     if (reading === mine) hush();
   }
