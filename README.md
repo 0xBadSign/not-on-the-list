@@ -130,7 +130,7 @@ If a night goes wrong, `fly sprites checkpoint list` shows the mornings you can 
 
 Two things are off until you want them, both in [.env.example](.env.example):
 
-- **A voice and ears** (`VOICE_URL`), through a Deepgram connector. He says his lines out loud, and visitors can talk instead of type. He only reads what he has just said in writing, so nobody gets a free reading machine out of him. Deepgram is told not to train on any of it, and the recordings are not kept.
+- **A voice and ears** (`VOICE_URL`), through a Deepgram connector. He says his lines out loud, visitors can talk instead of type, and in the morning he reads you the note if you would rather stay in bed. He only reads what he has just said in writing, so nobody gets a free reading machine out of him. Deepgram is told not to train on any of it, and the recordings are not kept.
 - **A line to your phone** (`RING_URL`), through any connector that takes JSON. It rings when somebody gets in.
 
 ## How he is built

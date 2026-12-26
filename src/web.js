@@ -18,7 +18,7 @@ const TYPES = {
 };
 const HEADERS = {
   'content-security-policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
 };
@@ -184,12 +184,15 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     },
   };
 
+  /** With a voice, the newest note can also be listened to, line by line. */
+  const readable = (report, i) => (voice && i === 0 ? { ...report, voice: report.note.split('\n').map((line) => voice.ticket(line)) } : report);
+
   const book = () => ({
     owner: house.owner,
     sign: house.sign,
     inbox: store.book.inbox.slice(-100).reverse().map(({ face, ...message }) => message),
     list: list.view(),
-    reports: store.book.reports.slice(-7).reverse(),
+    reports: store.book.reports.slice(-7).reverse().map(readable),
     saved: store.book.saved,
   });
   /** Only for the owner. */

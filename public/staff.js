@@ -15,12 +15,52 @@ async function call(what, body) {
 
 const when = (at) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+// ---- the note, for people who are still in bed ----
+
+const PACE = 0.92; // as slow and deep as at the door
+const voice = Object.assign(new Audio(), { preservesPitch: false, defaultPlaybackRate: PACE });
+let reading = null;
+
+function hush() {
+  reading = null;
+  voice.pause();
+  $('aloud').textContent = 'Read it to me';
+  for (const line of $('note').querySelectorAll('.aloud')) line.classList.remove('aloud');
+}
+
+/** He reads one line after the other. Pressed again, he is quiet. */
+async function readOut(tickets) {
+  if (reading) return hush();
+  const mine = (reading = {});
+  $('aloud').textContent = 'Quiet, please';
+  const lines = [...$('note').querySelectorAll('p')];
+  try {
+    for (const [i, ticket] of tickets.entries()) {
+      if (!ticket) continue; // his voice only knows English
+      voice.src = `/api/voice?line=${ticket}&who=gus`;
+      await voice.play();
+      if (reading !== mine) return;
+      lines[i].classList.add('aloud');
+      await new Promise((resolve) => (voice.onpause = resolve));
+      if (reading !== mine) return;
+      lines[i].classList.remove('aloud');
+    }
+  } catch {
+    if (reading === mine) throw new Error('He has lost his voice. You will have to read it yourself.');
+  } finally {
+    if (reading === mine) hush();
+  }
+}
+
 function showNote([report, ...older]) {
+  hush();
+  $('aloud').hidden = !report?.voice?.some(Boolean);
+  $('aloud').onclick = () => attempt(() => readOut(report.voice));
   if (!report) return $('note').replaceChildren(h('p', {}, 'No note yet. He writes at eight in the morning.'));
   return $('note').replaceChildren(
     ...report.note.split('\n').map((line) => h('p', {}, line)),
     h('footer', {}, 'Gus ', h('span', {}, `${when(report.at)}, ${report.came} came`)),
-    older.length > 0 && h('details', {}, h('summary', {}, 'Older notes'), ...older.map(({ at, note }) => h('p', {}, h('span', { class: 'small' }, `${when(at)} `), note.replaceAll('\n', ' ')))),
+    ...(older.length ? [h('details', {}, h('summary', {}, 'Older notes'), ...older.map(({ at, note }) => h('p', {}, h('span', { class: 'small' }, `${when(at)} `), note.replaceAll('\n', ' '))))] : []),
   );
 }
 

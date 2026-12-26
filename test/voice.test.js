@@ -82,12 +82,13 @@ before(async () => {
   const talking = voiceWith({ heard: 'I like your work.' }, club);
   ({ asked } = talking);
   const { store, list, naps, doorman } = club;
-  web = createWeb({ house: { owner: 'owner-demo', sign: 'THE TEST' }, store, list, naps, doorman, voice: talking.voice });
+  web = createWeb({ house: { owner: 'owner-demo', sign: 'THE TEST' }, store, list, naps, doorman, voice: talking.voice, staff: { knows: (session) => session === 'mine' } });
   await new Promise((resolve) => web.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${web.address().port}`;
 });
 after(() => web.close());
 const post = (path, body, cookie = '', type = 'application/json') => fetch(base + path, { method: 'POST', headers: { 'content-type': type, cookie }, body: type === 'application/json' ? JSON.stringify(body) : body });
+const back = (path, options) => fetch(`${base}/api/staff/${path}`, options);
 const listen = (line, who) => fetch(`${base}/api/voice?line=${line}&who=${who}`);
 
 test('a visit out loud', async () => {
@@ -119,4 +120,18 @@ test('a visit out loud', async () => {
   const help = await (await post('/api/say', { text: 'something serious' }, cookie)).json();
   assert.equal(help.help, true);
   assert.equal(help.voice, undefined, 'no show when it is serious');
+});
+
+test('the owner can stay in bed and listen to the note', async () => {
+  const note = 'Two came. None got in.\nBir tanesi soru sordu, bu çok güzel.\nCall your mother.';
+  club.book.reports.push({ at: '2026-12-27T05:00:00.000Z', note: 'An old one.', came: 0 }, { at: '2026-12-28T05:00:00.000Z', note, came: 2 });
+  assert.equal((await back('book')).status, 401);
+  const { reports } = await (await back('book', { headers: { cookie: 'staff=mine' } })).json();
+  assert.equal(reports[0].note, note);
+  const [first, foreign, last] = reports[0].voice;
+  assert.equal(foreign, null);
+  assert.equal(await (await listen(last, 'gus')).text(), 'a sound');
+  assert.equal(JSON.parse(asked.at(-1).body).text, 'Call your mother.');
+  assert.notEqual(first, last);
+  assert.equal(reports[1].voice, undefined, 'yesterday is over');
 });

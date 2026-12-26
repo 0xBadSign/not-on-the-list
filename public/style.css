@@ -1026,6 +1026,13 @@ form button:disabled {
   margin-bottom: 0.75em;
 }
 
+/* the line he is reading out */
+.note p.aloud {
+  border-radius: 4px;
+  background: #ffe9a6;
+  box-shadow: 0 0 0 7px #ffe9a6;
+}
+
 .note footer {
   font-style: italic;
 }
