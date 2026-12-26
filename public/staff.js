@@ -27,10 +27,11 @@ function showNote([report, ...older]) {
 function message({ id, at, kind, nickname, github, reason, business, lines, text, reply, read }) {
   return h(
     'article',
-    { class: `message ${kind} ${read ? 'read' : ''}` },
+    { class: `message ${kind} ${reason === 'trouble' ? 'trouble' : ''} ${read ? 'read' : ''}` },
     h('header', {}, h('b', {}, nickname ?? 'Somebody'), h('span', {}, kind === 'in' ? 'got in' : 'left a message'), h('time', { dateTime: at }, when(at))),
     github && h('p', {}, 'Proven to be ', h('a', { href: `https://github.com/${encodeURIComponent(github)}`, target: '_blank', rel: 'noreferrer' }, `${github} on GitHub`), '.'),
     h('p', { class: 'business' }, business || REASONS[reason]),
+    reason === 'trouble' && h('p', {}, h('b', {}, 'This one needed help. '), 'He asked them to call somebody and showed them where to find a help line.'),
     text && h('blockquote', {}, text),
     reply && h('p', {}, 'Answer to: ', h('b', {}, reply)),
     lines.length > 0 && h('details', {}, h('summary', {}, 'Word for word'), h('ul', {}, ...lines.map((line) => h('li', {}, line)))),
@@ -61,8 +62,8 @@ function show({ sign, inbox, list, reports }) {
   const unread = inbox.filter(({ read }) => !read).length;
   $('hello').textContent = unread ? `${unread} ${unread === 1 ? 'person is' : 'people are'} waiting for you. The others are not your problem.` : 'Nothing is waiting for you. Go back to bed.';
   showNote(reports);
-  // who got in comes first, then what was not read yet
-  const order = ({ read, kind }) => (read ? 2 : 0) + (kind === 'in' ? 0 : 1);
+  // what was not read yet, and there: who needed help, then who got in
+  const order = ({ read, kind, reason }) => (read ? 3 : 0) + (reason === 'trouble' ? 0 : kind === 'in' ? 1 : 2);
   $('inbox').replaceChildren(...(inbox.length ? inbox.toSorted((a, b) => order(a) - order(b)).map(message) : [h('p', {}, 'The table is empty. He is good at this.')]));
   $('list').replaceChildren(...list.map(expected));
 }

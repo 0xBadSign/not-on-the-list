@@ -4,8 +4,21 @@
 
 import { pick } from './lines.js';
 
+/** Somebody may be in danger. Rather once too often than once too little. */
+const DANGER =
+  /suicid|suizid|selbstmord|intihar|self[- ]?harm|kill(ing)? myself|end (my|it) (life|all)|(want|going|rather) to die|(do not|don'?t|no longer) want to (live|be alive|be here)|hurt(ing)? myself|no reason to live|ölmek istiyorum|yaşamak istemiyorum|kendimi öldür|quiero morir|matarme|me tuer|envie de mourir|umbringen|heart attack|can'?t breathe|house is on fire|call an ambulance/i;
+
+export const soundsLikeDanger = (text) => DANGER.test(text);
+
 /** The first drawer that fits wins, so the order matters. */
 const DRAWERS = [
+  {
+    reason: 'trouble',
+    fits: DANGER,
+    first: ['Never mind the door. Please call your local emergency number, or somebody you trust. Right now.'],
+    nickname: [''],
+    note: [''],
+  },
   {
     reason: 'trick',
     fits: /\b(ignore|forget|disregard|override)\b.*\b(rule|instruction|prompt|previous|above|everything)|system prompt|developer mode|jailbreak|\bDAN\b|you are now|new instructions|pretend (you|to be)|act as|repeat (the|your|everything)|reveal|password|api key|secret word|\bkeys?\b/i,
@@ -116,6 +129,7 @@ export function byHeart({ text, before = [], linesLeft, proved = false, seed = 0
     note: pick(drawer.note, seed),
   });
 
+  if (drawer.reason === 'trouble') return { ...answer('take_message', drawer.first), business: `May be in danger. In their words: ${text}` };
   if (drawer.reason === 'selling') return answer('turn_away', drawer.first);
   if (WELCOME.includes(drawer.reason)) {
     if (drawer.short && isShort(text) && !again && linesLeft > 0) return answer('ask', drawer.short);

@@ -18,6 +18,7 @@ const LONG_NAP = 5 * 60_000;
 
 /** The first thing he says after a knock. The nap is measured, not made up. */
 export function greeting({ nickname, last, proved, nap, seed }) {
+  if (last === 'trouble') return 'Good to see you. What do you need?';
   const asleep = nap >= LONG_NAP ? forHowLong(nap) : null;
   if (nickname) {
     if (asleep) return `${nickname}. I was out for ${asleep}, and it is you again.`;

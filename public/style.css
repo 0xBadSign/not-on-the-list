@@ -464,6 +464,11 @@ form button:disabled {
   margin-top: 16px;
 }
 
+#help {
+  border-left: 7px solid var(--in);
+  font-size: 18px;
+}
+
 .word {
   margin: 0;
 }
@@ -1023,6 +1028,10 @@ form button:disabled {
   border-color: var(--in);
 }
 
+.message.trouble {
+  border-color: var(--gold);
+}
+
 .message.read {
   background: #cfc6d2;
 }
@@ -1134,6 +1143,11 @@ form button:disabled {
   }
 
   #receipt {
+    grid-area: receipt;
+    margin-top: 4px;
+  }
+
+  #help {
     grid-area: receipt;
     margin-top: 4px;
   }

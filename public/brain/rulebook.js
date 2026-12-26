@@ -26,6 +26,7 @@ export const REASONS = {
   chat: 'Wanted a chat, not the door.',
   rude: 'Was rude to a snowman.',
   expected: 'Was on the list.',
+  trouble: 'Needed help.',
 };
 
 /** The reasons he may give. Who is expected is not one of them: only the list knows that. */
@@ -47,6 +48,8 @@ const WISH = { let_in: 'in', take_message: 'message', turn_away: 'out' };
  *   null while the conversation goes on. `wish` is what he wanted, `verdict` is what happens.
  */
 export function decide({ proposal, reason, onList = false, proved = false, linesLeft }) {
+  // whoever is in danger does not have to get past anybody. It goes on top of the owner's pile, and the page shows where help is
+  if (reason === 'trouble') return { verdict: 'message', wish: 'message', rule: 3, because: 'Some things matter more than a door.' };
   if (onList) return { verdict: 'in', wish: null, rule: 1, because: 'You are on the list.' };
   if (proposal === 'ask' && linesLeft > 0) return null;
 

@@ -106,9 +106,11 @@ async function only(action) {
 async function knock() {
   $('said').replaceChildren();
   $('receipt').replaceChildren();
-  for (const id of ['knock', 'after', 'prove', 'leave']) $(id).hidden = true;
+  for (const id of ['knock', 'after', 'prove', 'leave', 'help']) $(id).hidden = true;
+  $('receipt').hidden = false;
   hush();
   scene.shut();
+  scene.care(false);
   if (!scene.state.visitor) await scene.arrive(coat);
   $('status').textContent = '';
   const slow = setTimeout(() => ($('status').textContent = 'He is a heavy sleeper. One moment.'), 1500);
@@ -155,6 +157,7 @@ async function say(words) {
     clearTimeout(slow);
     scene.think(false);
   }
+  if (answer.help) return help(answer);
   const spoken = heSays(answer.him);
   if (answer.linesLeft !== undefined) showLines(answer.linesLeft);
   if (answer.closed) return closed();
@@ -165,6 +168,16 @@ async function say(words) {
     await heSays(answer.then, true);
   }
   await rule(answer.receipt);
+}
+
+/** No jokes, no stamp, no receipt. */
+async function help({ him }) {
+  inConversation = false;
+  scene.care();
+  await heSays(him);
+  $('receipt').hidden = true;
+  $('help').hidden = $('after').hidden = false;
+  $('help').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function rule(receipt) {

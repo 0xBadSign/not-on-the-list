@@ -31,6 +31,7 @@ export class Scene {
       talk: false,
       read: 0,
       write: 0,
+      bare: 0,
       arm: 'rest',
       open: 0,
       scarves: 0,
@@ -237,6 +238,11 @@ export class Scene {
 
   think(on) {
     return this.#move(this.state, 'read', on ? 1 : 0, 320);
+  }
+
+  /** Now it is serious. He takes his sunglasses off. */
+  care(on = true) {
+    return this.#move(this.state, 'bare', on ? 1 : 0, 500);
   }
 
   /** He has seen through them: what they carry shows why they came. */

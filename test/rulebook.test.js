@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decide, overruled, PROPOSALS, REASONS, RULES } from '../public/brain/rulebook.js';
+import { decide, HIS_REASONS, overruled, PROPOSALS, REASONS, RULES } from '../public/brain/rulebook.js';
 
 const knock = (over) => decide({ proposal: 'ask', reason: 'unclear', linesLeft: 1, ...over });
 
@@ -10,7 +10,7 @@ test('he may ask on while there are lines left', () => {
 });
 
 test('nobody gets in on words alone, however much he likes them', () => {
-  for (const reason of Object.keys(REASONS)) {
+  for (const reason of HIS_REASONS.filter((one) => one !== 'trouble')) {
     const ruling = knock({ proposal: 'let_in', reason });
     assert.notEqual(ruling.verdict, 'in', reason);
     assert.equal(overruled(ruling), true, reason);
@@ -23,9 +23,17 @@ test('a proof and a reason open the door, a proof alone does not', () => {
   assert.equal(knock({ proposal: 'let_in', reason: 'selling', proved: true }).verdict, 'out');
 });
 
+test('somebody in trouble is never argued with, whatever he proposed', () => {
+  for (const proposal of PROPOSALS) {
+    const ruling = knock({ proposal, reason: 'trouble', linesLeft: 2 });
+    assert.equal(ruling.verdict, 'message');
+    assert.equal(overruled(ruling), false);
+  }
+});
+
 test('the list beats everything, even a bad mood', () => {
   for (const proposal of PROPOSALS) {
-    for (const reason of Object.keys(REASONS)) assert.equal(knock({ proposal, reason, onList: true }).verdict, 'in');
+    for (const reason of HIS_REASONS.filter((one) => one !== 'trouble')) assert.equal(knock({ proposal, reason, onList: true }).verdict, 'in');
   }
 });
 

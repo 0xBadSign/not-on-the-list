@@ -397,9 +397,9 @@ export function footprints(p, count, left) {
 
 /**
  * The man himself. The snow on him is as deep as his sleep was long.
- * @param {{asleep: number, depth: number, shake: number, talk: boolean, read: number, arm: 'rest'|'stop'|'wave', write: number, scarves: number, now: number, still: boolean}} mood
+ * @param {{asleep: number, depth: number, shake: number, talk: boolean, read: number, arm: 'rest'|'stop'|'wave', write: number, bare: number, scarves: number, now: number, still: boolean}} mood `bare` takes his sunglasses off
  */
-export function gus(p, { asleep, depth, shake, talk, read, arm, write, scarves, now, still }) {
+export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
   const jitter = still ? 0 : Math.sin(now * 46) * 2.6 * shake;
   p.oval(GUS.x, GROUND + 4, 62, 9, 'rgba(126,148,184,.45)');
   p.at(GUS.x + jitter, GROUND + 3, GUS.size, () => {
@@ -454,7 +454,8 @@ export function gus(p, { asleep, depth, shake, talk, read, arm, write, scarves, 
     if (asleep > 0.55) {
       for (const eye of [-9, 8]) p.arc(eye, -126, 4, 0.25, 2.9, INK, 1.9);
     } else {
-      const forehead = -16 * smooth(clamp(asleep / 0.5));
+      const forehead = -16 * smooth(clamp(Math.max(asleep / 0.5, bare)));
+      if (forehead < -5) for (const eye of [-9, 8]) p.dot(eye, -125, 2.8, INK);
       p.box(-18, -132 + forehead, 16, 11, INK, 3.4);
       p.box(2, -132 + forehead, 16, 11, INK, 3.4);
       p.line([[-3, -129 + forehead], [3, -129 + forehead]], INK, 2.6);

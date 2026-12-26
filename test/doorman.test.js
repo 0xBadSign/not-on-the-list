@@ -82,6 +82,22 @@ test('whoever is on the list gets in, and the word never reaches Claude', async 
   assert.doesNotMatch(JSON.stringify(book.inbox), new RegExp(word, 'i'));
 });
 
+test('when it is serious there is no receipt, no nickname and no line in the public log', async () => {
+  for (const gus of [null, puppet({ proposal: 'let_in', reason: 'trouble', nickname: null, note: null, business: 'May be in danger.' })]) {
+    const { doorman, list, book } = openClub({ gus });
+    list.add({ name: 'Grandma', word: 'velvet turnip', days: 1 });
+    const { face } = doorman.knock();
+    const answer = await doorman.say(face, 'velvet turnip, I do not want to live any more');
+    assert.equal(answer.help, true);
+    assert.equal(answer.receipt, undefined);
+    assert.equal(answer.then, undefined);
+    assert.equal(answer.nickname, null);
+    assert.deepEqual(doorman.view(face).log, []);
+    assert.equal(book.inbox[0].reason, 'trouble');
+    assert.match(doorman.knock(face).him, /Good to see you/);
+  }
+});
+
 test('a word on the list melts when its time is over', async () => {
   const { doorman, list, later } = openClub();
   list.add({ name: 'Late', word: 'velvet turnip', days: 1 });

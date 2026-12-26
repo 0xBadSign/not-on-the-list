@@ -3,7 +3,7 @@
 // The proposal comes from Claude (gus.js) or, when he has lost his voice, from heart.js. The ruling always comes
 // from the rule book. This file only carries things from one to the other and keeps the books.
 
-import { byHeart } from '../public/brain/heart.js';
+import { byHeart, soundsLikeDanger } from '../public/brain/heart.js';
 import { CLOSED, GIFTS, ON_THE_LIST, PROOF, forHowLong, greeting, onSecondThought, pick } from '../public/brain/lines.js';
 import { LINES, LINE_LENGTH, decide, overruled } from '../public/brain/rulebook.js';
 import { DAY, HOUR, wallClock } from './clock.js';
@@ -48,7 +48,7 @@ export class Doorman {
       now: new Date(this.now()).toISOString(),
       nap: this.naps.view(),
       tally: { today: tally[this.#date] ?? count(), ever },
-      log: log.slice(-10).reverse(),
+      log: log.filter(({ reason }) => reason !== 'trouble').slice(-10).reverse(), // that is nobody else's business
       scarves,
       bill: { today: purse.day === this.#date ? purse.spent : 0, total: purse.total },
       voice: Boolean(this.gus?.purse.canPay({ guest: true })),
@@ -103,7 +103,7 @@ export class Doorman {
   async #hear(id, guest, knock, text) {
     const linesLeft = LINES - knock.lines.length - 1;
     // the list first: whoever is on it gets in, and their word never reaches the model
-    const expected = this.list.match({ text, login: guest.github?.login });
+    const expected = soundsLikeDanger(text) ? null : this.list.match({ text, login: guest.github?.login });
     const answer = expected
       ? { say: pick(ON_THE_LIST, this.random() * 1e6), by: 'the list', business: `On the guest list as ${expected.name}.`, reason: 'expected', nickname: guest.nickname ?? 'On The List' }
       : await this.#think({ text, before: knock.lines, linesLeft, guest, nap: knock.nap });
@@ -119,7 +119,10 @@ export class Doorman {
 
     const ruling = decide({ ...answer, onList: Boolean(expected), proved: Boolean(guest.github), linesLeft });
     const reply = { him: answer.say, linesLeft, looks: answer.looks ?? [], nickname: guest.nickname };
-    if (ruling) {
+    if (ruling && answer.reason === 'trouble') {
+      this.#close(id, guest, knock, ruling, answer);
+      reply.help = true; // no stamp and no receipt for that, the page shows where help is
+    } else if (ruling) {
       if (overruled(ruling)) reply.then = onSecondThought(ruling);
       reply.receipt = this.#close(id, guest, knock, ruling, answer);
       if (answer.told) reply.receipt = { ...reply.receipt, told: answer.told };
@@ -195,7 +198,7 @@ export class Doorman {
         read: false,
       });
     }
-    guest.last = ruling.verdict;
+    guest.last = answer.reason === 'trouble' ? 'trouble' : ruling.verdict;
     knock.ruling = { ...ruling, no, at, reason: answer.reason };
     knock.receipt = {
       no,
