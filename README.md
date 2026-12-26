@@ -49,7 +49,7 @@ The joke is the architecture. Everything the snowman does is something the platf
 | At the door | Behind it |
 |---|---|
 | He sleeps until you knock. | The Sprite is suspended when nobody needs it, and your request wakes it. "I was out for 48 minutes" is [measured](src/naps.js), not made up. |
-| He never forgets a face. | One JSON file on the Sprite's own disk, and a cookie with a random number. There is no database. |
+| He remembers your face. | One JSON file on the Sprite's own disk, and a cookie with a random number. There is no database. |
 | He carries no keys. | Two connectors hold the keys to Claude and GitHub and add them outside of his computer. |
 | He checks your story. | You say you opened issue 12? He looks, through the GitHub connector, before he answers. |
 | He cannot leave the door. | The network policy lets nothing out. The connectors still work. |
