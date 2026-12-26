@@ -6,6 +6,13 @@
 <title>Not on the list</title>
 <meta name="description" content="A snowman works my door. He says no, so I don't have to.">
 <meta name="theme-color" content="#121936">
+<meta property="og:title" content="Not on the list">
+<meta property="og:description" content="A snowman works my door. He says no, so I don't have to. Come and try to get past him.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{origin}}/">
+<meta property="og:image" content="{{origin}}/preview.jpg">
+<meta property="og:image:alt" content="A snowman in sunglasses in front of a club with a bow on the roof. The neon sign says: your name. He says: No.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -153,6 +160,23 @@
         <tr><th scope="row">He has opinions</th><td>Claude Opus 5.6. When the money for the day is gone he goes on with lines he knows by heart.</td></tr>
       </table>
     </div>
+  </section>
+
+  <section id="tree" class="two">
+    <div>
+      <h2 data-tubes>Under the tree</h2>
+      <p>The best present is somebody who says no for you. He would do it for anybody. Whose door should he stand at?</p>
+      <form id="gift">
+        <label class="for-ears" for="whose">Whose door?</label>
+        <input id="whose" maxlength="28" autocomplete="off" spellcheck="false" placeholder="a name, maybe your own">
+        <p class="small" id="whose-note">The name stays in your browser. He never hears it.</p>
+        <p class="after">
+          <button type="submit">Keep the card</button>
+          <a class="button" id="source" target="_blank" rel="noreferrer" hidden>How to put him there</a>
+        </p>
+      </form>
+    </div>
+    <canvas id="card" role="img" aria-label="A card: the snowman in front of a club with a bow on the roof and a name on the neon sign. He says no."></canvas>
   </section>
 </main>
 

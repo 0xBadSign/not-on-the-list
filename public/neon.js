@@ -63,6 +63,21 @@ export function layout(text) {
   return { width: Math.max(0, x - GAP), letters };
 }
 
+const PLAIN = { ı: 'i', ß: 'ss', ø: 'o', Ø: 'O', ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE' };
+
+/** What a sign says for somebody: 0xBadSign → BAD SIGN. Tubes know no accents: Zoë → ZOE. */
+export const signFor = (name) =>
+  name
+    .replace(/[ıßøØłŁđĐæÆœŒ]/g, (letter) => PLAIN[letter])
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/^0x(?=[a-z])/i, '')
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/[-_\s]+/g, ' ')
+    .toUpperCase()
+    .slice(0, 18)
+    .trim();
+
 /** A heading: tubes for the eyes, plain text for everybody else. */
 export function bend(element, weight = 1.5) {
   const text = element.textContent.trim();

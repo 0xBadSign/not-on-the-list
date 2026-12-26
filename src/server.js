@@ -5,7 +5,8 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { bellPath, readConfig, signFor } from './config.js';
+import { signFor } from '../public/neon.js';
+import { bellPath, readConfig } from './config.js';
 import { demoGitHub, fillDemo } from './demo.js';
 import { Doorman } from './doorman.js';
 import { GitHub, isLogin } from './github.js';
@@ -33,7 +34,7 @@ if (!isLogin(owner)) {
 }
 const { zone } = config;
 const phone = config.ring && !demo ? new Phone({ ...config.ring, zone }) : null;
-const house = { owner, sign: config.sign ?? signFor(owner), standing: config.standing, rings: Boolean(phone) };
+const house = { owner, sign: config.sign ?? signFor(owner), source: config.source, standing: config.standing, rings: Boolean(phone) };
 
 const store = new Store(join(config.data, demo ? 'demo.json' : 'book.json'));
 const book = await store.open();

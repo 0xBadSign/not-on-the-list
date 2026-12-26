@@ -6,6 +6,7 @@ import { h } from './dom.js';
 import { NoAnswer, door } from './door.js';
 import { bend } from './neon.js';
 import { postcard } from './postcard.js';
+import { Present } from './present.js';
 import { printReceipt } from './receipt.js';
 import { Scene } from './scene.js';
 import { Sound } from './sound.js';
@@ -218,7 +219,12 @@ async function leaveParty() {
   await scene.goOutside(() => showTitle('outside'));
 }
 
-const showTitle = (where) => ['inside', 'outside'].forEach((one) => ($(one).hidden = one !== where));
+const STREET = $('street').getAttribute('aria-label');
+const ROOM = 'A warm room behind the red door. People dance under a disco ball, a penguin plays the records, and a small table with a lamp waits for your letter. The snowman is outside, behind the window.';
+function showTitle(where) {
+  for (const one of ['inside', 'outside']) $(one).hidden = one !== where;
+  $('street').setAttribute('aria-label', where === 'inside' ? ROOM : STREET);
+}
 
 function print(receipt) {
   evening = { ...evening, receipt };
@@ -241,10 +247,14 @@ function offer({ verdict, wish }) {
   if (verdict === 'message' && wish === 'in') openProof('He wanted to let you in, but words are not enough. Prove who you are and the door opens. What is your GitHub name?');
 }
 
-/** On a phone this opens the usual menu for sharing, on a computer it saves a file. */
 async function keepPicture() {
   const picture = await postcard({ ...evening, sign: club.sign, scarves: club.scarves, seed: coat, address: location.host });
-  const file = new File([picture], `gus-${String(evening.receipt.no).padStart(4, '0')}.png`, { type: 'image/png' });
+  return handOver(picture, `gus-${String(evening.receipt.no).padStart(4, '0')}.png`);
+}
+
+/** On a phone this opens the usual menu for sharing, on a computer it saves a file. */
+async function handOver(picture, name) {
+  const file = new File([picture], name, { type: 'image/png' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
   const address = URL.createObjectURL(file);
   h('a', { href: address, download: file.name }).click();
@@ -288,7 +298,7 @@ async function checkWord() {
 const clock = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 function showClub() {
-  const { owner, tally, log, bill, nap, scarves, rings, demo } = club;
+  const { owner, tally, log, bill, nap, scarves, rings, source, demo } = club;
   for (const name of document.querySelectorAll('[data-owner]')) name.textContent = owner;
   document.querySelector('[data-owner-link]').href = `https://github.com/${owner}`;
   scene.set({ name: club.sign, owner, scarves, footprints: tally.today.out });
@@ -307,6 +317,8 @@ function showClub() {
   $('bill').textContent = `${tally.ever.knocked} visitors so far. He slept through ${Math.round(nap.share * 100)}% of the last day, and all his thinking has cost $${bill.total.toFixed(2)}.`;
   $('demo').hidden = !demo;
   $('rings').hidden = !rings;
+  $('source').hidden = !source;
+  if (source) $('source').href = source;
 }
 
 async function refresh() {
@@ -424,6 +436,15 @@ $('listen').onclick = async () => {
   $('listen').title = sound.on ? 'Quiet, please' : 'Listen at the door';
 };
 $('search').onclick = () => only(search);
+const present = new Present({ canvas: $('card'), seed: 4, address: location.host });
+$('whose').oninput = () => {
+  const bends = present.for($('whose').value);
+  $('whose-note').textContent = bends ? 'The name stays in your browser. He never hears it.' : 'I can only bend tubes into Latin letters. Sorry.';
+};
+$('gift').onsubmit = async (event) => {
+  event.preventDefault();
+  await handOver(await present.picture(), 'a-snowman-for-you.png');
+};
 $('told').ontoggle = async () => {
   if ($('told').open && $('instructions').textContent === '…') $('instructions').textContent = (await door.instructions()).text;
 };

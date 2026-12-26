@@ -13,6 +13,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
 };
 const HEADERS = {
   'content-security-policy':
@@ -76,6 +77,8 @@ async function readBody(request, limit = 4096) {
   throw new WebError(400, 'He did not understand a word.');
 }
 
+const originOf = ({ headers }) => (/^[\w.:-]+$/.test(headers.host ?? '') ? `${headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${headers.host}` : '');
+
 export function createWeb({ house, doorman, pockets, staff, list, morning, naps, store, instructions, demo = false }) {
   const patience = {
     knock: new Patience(30),
@@ -101,7 +104,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
 
   /** Everybody may come in here. `face` is the cookie, `body` what was sent. */
   const visitors = {
-    'GET /api/door': ({ face }) => ({ ...doorman.view(face), sign: house.sign, owner: house.owner, demo }),
+    'GET /api/door': ({ face }) => ({ ...doorman.view(face), sign: house.sign, owner: house.owner, source: house.source, demo }),
     'GET /api/instructions': () => ({ text: instructions }),
     'POST /api/knock': ({ face, request }) => {
       slowDown('knock', request);
@@ -174,7 +177,10 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     const etag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
     const headers = { 'content-type': type, 'cache-control': 'no-cache', etag };
     if (request.headers['if-none-match'] === etag) return send(response, 304, '', headers);
-    return send(response, 200, request.method === 'HEAD' ? '' : await readFile(file), headers);
+    if (request.method === 'HEAD') return send(response, 200, '', headers);
+    // whoever shares the link wants a picture with it, and that needs the whole address
+    const content = file === join(PUBLIC, 'index.html') ? (await readFile(file, 'utf8')).replaceAll('{{origin}}', originOf(request)) : await readFile(file);
+    return send(response, 200, content, headers);
   }
 
   const web = createServer(async (request, response) => {

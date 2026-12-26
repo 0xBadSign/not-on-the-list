@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { signFor } from '../src/config.js';
+import { signFor } from '../public/neon.js';
 import { fillDemo } from '../src/demo.js';
 import { Gus, GusError } from '../src/gus.js';
 import { Phone } from '../src/phone.js';
@@ -146,6 +146,8 @@ test('a sign for every name', () => {
   assert.equal(signFor('0xBadSign'), 'BAD SIGN');
   assert.equal(signFor('ada-lovelace'), 'ADA LOVELACE');
   assert.equal(signFor('0x42'), '0X42');
+  assert.equal(signFor(' Zoë  Işık_Łuk '), 'ZOE ISIK LUK');
+  assert.equal(signFor('雪だるま').match(/[A-Z0-9]/), null);
 });
 
 test('the phone gets clean JSON whatever somebody typed, stops at a limit and never throws', async () => {

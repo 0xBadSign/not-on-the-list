@@ -532,10 +532,23 @@ form button:disabled {
   margin: 26px 0 0;
 }
 
-.after button + button {
+.after button + button,
+.button {
   background: none;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px #9fb0c6;
+}
+
+.button {
+  padding: 13px 22px 14px;
+  border-radius: 13px;
+  font: 600 16px/1.3 var(--text);
+  text-decoration: none;
+}
+
+.button:hover {
+  background: #37334f;
+  color: #fff;
 }
 
 /* ---- the receipt ---- */
@@ -969,6 +982,28 @@ form button:disabled {
   font-weight: 650;
 }
 
+#tree {
+  align-items: center;
+  padding-block: 20px 84px !important;
+}
+
+#whose {
+  font-size: 21px;
+}
+
+#gift .small {
+  margin: 10px 0 0 4px;
+}
+
+#card {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: var(--night);
+  box-shadow: 0 14px 34px rgb(28 26 43 / 0.28);
+}
+
 .end {
   padding: 40px 20px 46px;
   background: var(--night);
@@ -1214,6 +1249,10 @@ form button:disabled {
   .two,
   .night {
     grid-template-columns: 1fr 1fr;
+  }
+
+  #tree {
+    grid-template-columns: 5fr 8fr;
   }
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { get } from 'node:http';
 import { after, before, test } from 'node:test';
 import { Pockets } from '../src/pockets.js';
 import { Morning } from '../src/report.js';
@@ -63,6 +64,21 @@ test('odd letters are turned away politely', async () => {
   assert.equal((await fetch(`${base}/api/door`, { method: 'DELETE' })).status, 405);
   assert.equal((await fetch(`${base}/%zz`)).status, 400);
   for (const path of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/nothing.js', '/brain']) assert.equal((await fetch(base + path)).status, 404, path);
+});
+
+test('a shared link brings a picture along, and nobody can smuggle anything into the address', async () => {
+  const picture = (headers) =>
+    new Promise((resolve, reject) => {
+      get(base, { headers }, async (response) => {
+        let page = '';
+        for await (const chunk of response) page += chunk;
+        resolve(page.match(/og:image" content="(.*?)">/)[1]);
+      }).on('error', reject);
+    });
+  assert.equal(await picture({ host: 'gus.example', 'x-forwarded-proto': 'https' }), 'https://gus.example/preview.jpg');
+  assert.equal(await picture({ host: 'x"><script>' }), '/preview.jpg');
+  const response = await fetch(`${base}/preview.jpg`);
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
 });
 
 test('the staff entrance needs the key', async () => {
