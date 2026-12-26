@@ -2,9 +2,9 @@
 
 **A snowman works my door. He says no, so I don't have to.**
 
-[![Gus the snowman turns a salesperson away and prints a receipt](docs/gus.webp)](docs/film.mp4)
+[![Gus the snowman turns a salesperson away and prints a receipt](docs/gus.webp)](https://0xbadsign.github.io/not-on-the-list/film.mp4)
 
-**[Knock at the door](https://not-on-the-list-calde.sprites.app)** · [Watch the film](docs/film.mp4) (90 seconds, with sound) · [Meet the understudy](https://0xbadsign.github.io/not-on-the-list/) (no computer behind it, always up)
+**[Knock at the door](https://not-on-the-list-calde.sprites.app)** · [Watch the film](https://0xbadsign.github.io/not-on-the-list/film.mp4) (90 seconds, with sound) · [Meet the understudy](https://0xbadsign.github.io/not-on-the-list/) (no computer behind it, always up)
 
 I can't say no to people. So everybody who wants something from me now has to get past Gus. You get three lines. Then he lets you in, takes a message, or you are not on the list. Every ruling comes with a receipt, and at eight in the morning he leaves me a note about the night.
 
