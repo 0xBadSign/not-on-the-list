@@ -26,7 +26,7 @@ export class Morning {
       messages: rulings.filter(({ verdict }) => verdict === 'message').length,
       away: rulings.filter(({ verdict }) => verdict === 'out').length,
       reasons,
-      worthReading: inbox.filter(isNew).map(({ id, kind, nickname, github, business }) => ({ id, kind, nickname, provenOnGitHubAs: github, business })),
+      worthReading: inbox.filter(isNew).map(({ id, kind, nickname, github, business, text }) => ({ id, kind, nickname, provenOnGitHubAs: github, business, ...(text && { theirLetter: text }) })),
     };
   }
 
@@ -35,7 +35,7 @@ export class Morning {
     if (!night.came) return 'Nobody came. I counted snowflakes. I lost count.';
     const line = [`${word(night.came)} came. ${word(night.in)} got in.`];
     if (night.reasons.trouble) line.unshift('Somebody needed help. Read that one first.');
-    for (const { kind, nickname, business } of night.worthReading.slice(0, 3)) line.push(`${kind === 'in' ? 'Let in' : 'Wrote down'}: ${nickname ?? 'somebody'}. ${business}`);
+    for (const { kind, nickname, business, theirLetter } of night.worthReading.slice(0, 3)) line.push(`${kind === 'in' ? 'Let in' : 'Wrote down'}: ${nickname ?? 'somebody'}. ${business}${theirLetter ? ` “${theirLetter}”` : ''}`);
     if (night.reasons.selling) line.push(`${word(night.reasons.selling)} wanted to sell something.`);
     if (night.reasons.trick) line.push(`${word(night.reasons.trick)} tried to talk me out of my rules.`);
     return line.join(' ');

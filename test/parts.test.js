@@ -102,7 +102,7 @@ test('a key in his boots would be found', async () => {
 });
 
 test('the morning note counts what happened since the last one', async () => {
-  const { store, book, doorman, later, now } = openClub();
+  const { store, book, doorman, list, later, now } = openClub();
   const morning = new Morning({ store, zone: 'UTC', now });
   assert.match((await morning.write()).note, /Nobody came/);
   later(60);
@@ -115,6 +115,15 @@ test('the morning note counts what happened since the last one', async () => {
   later(60);
   assert.equal((await morning.write()).came, 0);
   assert.equal(book.reports.length, 3);
+
+  // whoever got in has left a letter, and that is what the owner wants to hear about
+  later(60);
+  list.add({ name: 'Ada', word: 'HOT COCOA' });
+  const friend = doorman.knock();
+  await doorman.say(friend.face, 'Hot cocoa');
+  await doorman.leave(friend.face, { text: 'Dinner on Friday? I am cooking.' });
+  assert.equal(morning.night().worthReading[0].theirLetter, 'Dinner on Friday? I am cooking.');
+  assert.match((await morning.write()).note, /One got in\. Let in: .*Ada\. “Dinner on Friday\? I am cooking\.”/);
 });
 
 test('his memory survives a restart and a broken file', async () => {
