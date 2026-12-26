@@ -41,7 +41,15 @@ export class Saves {
     // only the ones that were made here, and only the old ones
     const { checkpoints } = await this.#sprite('list');
     const mornings = checkpoints.filter(({ name }) => name?.startsWith(OURS)).sort((a, b) => b.created_at - a.created_at);
-    for (const { local_id: id } of mornings.slice(KEEP)) await this.#sprite('delete', id);
-    return Math.min(mornings.length, KEEP);
+    let copies = mornings.length;
+    for (const { local_id: id } of mornings.slice(KEEP)) {
+      try {
+        await this.#sprite('delete', id);
+        copies -= 1;
+      } catch {
+        // the one he was brought back from cannot be thrown away, he is still standing on it
+      }
+    }
+    return copies;
   }
 }

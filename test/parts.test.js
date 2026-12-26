@@ -169,13 +169,17 @@ test('the phone gets clean JSON whatever somebody typed, stops at a limit and ne
 
 test('he saves himself when the alarm is over, and keeps the last seven mornings and everything that is not his', async () => {
   let ringing = 2;
+  let standingOn = null;
   let checkpoints = [{ local_id: 'v0', name: 'before I touched anything', created_at: 0 }];
   const run = async (tool, [, what, ...rest]) => {
     if (what === 'create') {
       if (ringing-- > 0) throw new Error('sprite_operation_in_progress');
       checkpoints.unshift({ local_id: `v${checkpoints[0].created_at + 1}`, name: rest[1], created_at: checkpoints[0].created_at + 1 });
     }
-    if (what === 'delete') checkpoints = checkpoints.filter(({ local_id: id }) => id !== rest[0]);
+    if (what === 'delete') {
+      if (rest[0] === standingOn) throw new Error('Restore a different checkpoint first, then delete this one.');
+      checkpoints = checkpoints.filter(({ local_id: id }) => id !== rest[0]);
+    }
     return { stdout: JSON.stringify(what === 'list' ? { checkpoints } : {}) };
   };
   const saves = new Saves({ run, wait: 1, tries: 3 });
@@ -183,6 +187,10 @@ test('he saves himself when the alarm is over, and keeps the last seven mornings
   for (let day = 10; day < 20; day++) copies = await saves.save(`2026-12-${day}`);
   assert.equal(copies, 7);
   assert.deepEqual(checkpoints.map(({ name }) => name), [...Array(7).keys()].map((i) => `morning 2026-12-${19 - i}`).concat('before I touched anything'));
+  // he was brought back from this one, so the Sprite will not let go of it
+  standingOn = checkpoints.at(-2).local_id;
+  assert.equal(await saves.save('2026-12-20'), 8);
+  assert.equal(await saves.save('2026-12-21'), 8);
   ringing = 5;
-  await assert.rejects(saves.save('2026-12-20'), /in_progress/);
+  await assert.rejects(saves.save('2026-12-22'), /in_progress/);
 });
