@@ -1,6 +1,8 @@
-// The street in front of the club. Knows what is going on, moves things there and asks drawings.js to draw them.
+// The street in front of the club, and the room behind the door. Knows what is going on, moves things there and asks
+// drawings.js and party.js to draw them.
 
 import { DOOR, GROUND, GUS, SIGN, footprints, neonSign, night, pencil, street } from './drawings.js';
+import { PLACE, party, room } from './party.js';
 
 const HEIGHT = 400; // the street is this many units high, whatever the screen
 const AT_THE_DOOR = 258;
@@ -16,6 +18,7 @@ export class Scene {
   #view = null;
   #backdrop = null;
   #sign = null;
+  #welcome = null;
   #frame = 0;
   #seen = true;
 
@@ -38,6 +41,12 @@ export class Scene {
       footprints: 0,
       visitor: null,
       peek: false,
+      inside: false, // everything below is only seen by people who got in
+      flash: 0,
+      confetti: 0,
+      owner: '',
+      letters: 0,
+      letter: 0,
     };
     new ResizeObserver(() => this.#fit()).observe(stage);
     new IntersectionObserver(([entry]) => {
@@ -50,10 +59,10 @@ export class Scene {
 
   /** Change what is simply so: the name on the sign, the number of scarves… */
   set(changes) {
-    const { footprints: before, name } = this.state;
+    const { footprints, name, inside } = this.state;
     Object.assign(this.state, changes);
     if (this.state.name !== name) this.#sign = null;
-    if (this.state.footprints !== before) this.#backdrop = null;
+    if (this.state.footprints !== footprints || this.state.inside !== inside) this.#backdrop = null;
     this.#wake();
   }
 
@@ -69,7 +78,7 @@ export class Scene {
     this.ratio = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.round(width * this.ratio);
     this.canvas.height = Math.round(height * this.ratio);
-    this.#backdrop = this.#sign = null;
+    this.#backdrop = this.#sign = this.#welcome = null;
     this.onmove?.();
     this.#draw();
     this.#wake();
@@ -77,12 +86,18 @@ export class Scene {
 
   /** Where somebody's words belong, in pixels from the corner of the stage. `wall` is where something starts that they should not cover. */
   spot(who) {
-    const { scale, left, top, width } = this.#view;
-    const [x, y, wall] = who === 'gus' ? [GUS.x - 6, GROUND - 176, SIGN.x - SIGN.w / 2] : [(this.state.visitor?.x ?? AT_THE_DOOR) + 4, GROUND - 122, GUS.x - 34];
+    const { scale, left, right, top, width } = this.#view;
+    const { inside } = this.state;
+    const [x, y, wall] = who === 'dj' ? [this.#middle + PLACE.dj, GROUND - 108, right] : who === 'gus' ? [GUS.x - 6, GROUND - 176, SIGN.x - SIGN.w / 2] : [(this.state.visitor?.x ?? AT_THE_DOOR) + 4, GROUND - 122, inside ? right : GUS.x - 34];
     return { x: (x - left) * scale, y: (y - top) * scale, wall: (wall - left) * scale, width };
   }
 
-  get #now() {
+  get #middle() {
+    return (this.#view.left + this.#view.right) / 2;
+  }
+
+  /** Seconds since the lights went on. Everything that dances does it to this clock. */
+  get now() {
     return (performance.now() - this.#started) / 1000;
   }
 
@@ -131,8 +146,11 @@ export class Scene {
     const ctx = canvas.getContext('2d');
     this.#look(ctx);
     const p = pencil(ctx);
-    street(p, this.#view);
-    footprints(p, this.state.footprints, this.#view.left);
+    if (this.state.inside) room(p, this.#view);
+    else {
+      street(p, this.#view);
+      footprints(p, this.state.footprints, this.#view.left);
+    }
     return canvas;
   }
 
@@ -146,15 +164,21 @@ export class Scene {
   #draw() {
     if (!this.#view) return;
     const { ctx, state } = this;
+    const { width } = this.#view;
     const still = this.#still.matches;
-    const now = still ? 5 : this.#now;
+    const now = still ? 5 : this.now;
     this.#backdrop ??= this.#paintBackdrop();
     this.#sign ??= state.name && neonSign(state.name, this.#view.scale * this.ratio);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.#backdrop, 0, 0);
     this.#look(ctx);
     const p = pencil(ctx);
-    night(p, this.#view, this.#sign, state, { now, still });
+    if (state.inside) party(p, this.#view, (this.#welcome ??= neonSign("You're in", this.#view.scale * this.ratio)), state, { now, still });
+    else night(p, this.#view, this.#sign, state, { now, still });
+    if (state.flash > 0.01) {
+      ctx.fillStyle = `rgba(255,232,170,${state.flash.toFixed(3)})`;
+      ctx.fillRect(this.#view.left, this.#view.top, width / this.#view.scale, HEIGHT - this.#view.top);
+    }
   }
 
   async #walk(guest, to, ms = Math.abs(to - guest.x) / WALK) {
@@ -231,17 +255,42 @@ export class Scene {
     await this.#move(this.state, 'write', 0, 260);
   }
 
-  async letIn() {
+  /** The rope, the door, and then into the light. `whileBlind` happens when nobody can see anything. */
+  async letIn(whileBlind) {
     const { visitor: guest } = this.state;
     this.set({ arm: 'wave' });
     await this.#move(this.state, 'open', 1, 520);
-    if (guest) {
-      await this.#walk(guest, DOOR.x - 22);
-      guest.inside = true;
-      await this.#walk(guest, DOOR.x + 40, 700);
-      this.set({ visitor: null });
-    }
-    this.set({ arm: 'rest' });
+    if (!guest) return;
+    await this.#walk(guest, DOOR.x - 22);
+    guest.inside = true;
+    this.#walk(guest, DOOR.x + 40, 700);
+    await wait(this.#still.matches ? 0 : 420);
+    await this.#blink(() => {
+      this.set({ inside: true, open: 0, arm: 'rest', letter: 0, visitor: { ...guest, inside: false, happy: true, x: this.#view.left - 30, dir: 1, step: 0 } });
+      this.#move(this.state, 'confetti', 1, 0).then(() => this.#move(this.state, 'confetti', 0, 6000));
+      whileBlind?.();
+    });
+    await this.#walk(this.state.visitor, this.#middle + PLACE.guest);
+  }
+
+  /** Bright light, and while nobody can see anything, somewhere else. */
+  async #blink(change) {
+    await this.#move(this.state, 'flash', 1, 300);
+    change();
+    await this.#move(this.state, 'flash', 0, 520);
+  }
+
+  /** The letter flies onto the table with the lamp. */
+  async putOnTable() {
+    await this.#move(this.state, 'letter', 1, 900);
+    this.set({ letter: 0, letters: this.state.letters + 1 });
+  }
+
+  goOutside(whileBlind) {
+    return this.#blink(() => {
+      this.set({ inside: false, visitor: null });
+      whileBlind?.();
+    });
   }
 
   shut() {

@@ -43,6 +43,13 @@ export const onSecondThought = ({ wish, verdict, rule }) =>
 
 export const ON_THE_LIST = ['You are on the list. Mind the step.', 'There you are. They said you would come.', 'On the list. Go on in, it is warm. Not my thing.'];
 
+/** What the DJ says to somebody who got past him. */
+export const WELCOME = [
+  'Gus waved you in? He never waves. The table with the lamp is theirs. Leave it there.',
+  'You got past Gus. Respect. Their table is the one with the lamp.',
+  'Come in, it is warm. Too warm for Gus. Their table is the one with the lamp.',
+];
+
 export const GIFTS = {
   carrot: ['A nose. You are offering me a spare nose.', 'I have one. Now I have two. This changes nothing.', 'Rule five. But thank you.'],
   scarf: ['It is warm. I am made of snow. I will wear it anyway.', 'Nice colour. Still no.', 'Another scarf. I am starting to look like a sofa.'],

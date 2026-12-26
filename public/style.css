@@ -224,6 +224,43 @@ h2 .tube {
   color: #6b4a00;
 }
 
+#listen {
+  position: absolute;
+  right: max(16px, calc(50% - 530px));
+  bottom: 14px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(35 26 44 / 0.82);
+  color: #fff;
+  cursor: pointer;
+}
+
+#listen:hover {
+  background: var(--plate);
+}
+
+#listen svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#listen[aria-pressed='false'] .on,
+#listen[aria-pressed='true'] .off {
+  display: none;
+}
+
+#listen[aria-pressed='true'] {
+  color: var(--pink);
+}
+
 /* ---- at the door ---- */
 
 main > section {

@@ -11,15 +11,15 @@ const WALL = { x: 330, y: 70, w: 470 };
 export const SIGN = { x: 548, y: 122, w: 186, h: 78 };
 const LAMP = 234;
 
-const INK = '#1c1a2b';
-const SNOW = '#e6eef6';
-const BULBS = ['#ffd76a', '#ff7ab5', '#6fd3ff', '#8fdc8a'];
-const PARTY = ['#e8638f', '#f0a04b', '#8f73d6', '#4fa9c9'];
+export const INK = '#1c1a2b';
+export const SNOW = '#e6eef6';
+export const BULBS = ['#ffd76a', '#ff7ab5', '#6fd3ff', '#8fdc8a'];
+export const PARTY = ['#e8638f', '#f0a04b', '#8f73d6', '#4fa9c9'];
 
 const smooth = (v) => v * v * (3 - 2 * v);
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 /** Always the same "random" number for the same seed. */
-const chance = (seed) => {
+export const chance = (seed) => {
   const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
@@ -216,7 +216,7 @@ function windows(p, now, still) {
   }
 }
 
-function dancer(p, x, foot, beat, color, size = 1) {
+export function dancer(p, x, foot, beat, color, size = 1) {
   const bob = Math.abs(Math.sin(beat)) * 6;
   const sway = Math.sin(beat) * 3;
   p.at(x + sway, foot - bob, size, () => {
@@ -399,7 +399,7 @@ export function footprints(p, count, left) {
  * The man himself. The snow on him is as deep as his sleep was long.
  * @param {{asleep: number, depth: number, shake: number, talk: boolean, read: number, arm: 'rest'|'stop'|'wave', write: number, bare: number, scarves: number, now: number, still: boolean}} mood `bare` takes his sunglasses off
  */
-function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
+export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
   const jitter = still ? 0 : Math.sin(now * 46) * 2.6 * shake;
   p.oval(GUS.x, GROUND + 4, 62, 9, 'rgba(126,148,184,.45)');
   p.at(GUS.x + jitter, GROUND + 3, GUS.size, () => {
@@ -507,7 +507,7 @@ const HATS = ['#d8543f', '#f0c75e', '#ff9dc6', '#7fd0c4', '#e6eef6', '#f08a4b'];
 const HAIR = ['#2b2130', '#5b3a22', '#c9752e', '#e3c06a', '#b9b3c4'];
 
 /** Whoever is at the door. `prop` shows what they turned out to be, once he has seen through them. */
-function visitor(p, { x, dir, step, knocking, seed, prop, propped, alpha = 1, now, still }) {
+export function visitor(p, { x, dir, step, knocking, seed, prop, propped, happy, alpha = 1, now, still }) {
   const coat = prop === 'trick' ? '#33333d' : COATS[Math.floor(chance(seed) * COATS.length)];
   const face = FACES[Math.floor(chance(seed + 1) * FACES.length)];
   const pick = (list, n) => list[Math.floor(chance(seed + n) * list.length)];
@@ -553,7 +553,8 @@ function visitor(p, { x, dir, step, knocking, seed, prop, propped, alpha = 1, no
           p.dot(-4, -93, 5.6, hair);
         }
         p.dot(6.4, -78, 1.7, INK);
-        p.line([[4, -71.4], [8.4, -72.4]], INK, 1.6);
+        if (happy) p.arc(5.4, -74.6, 3.4, 0.15, 2.3, INK, 1.6);
+        else p.line([[4, -71.4], [8.4, -72.4]], INK, 1.6);
         p.box(-11, -69, 22, 6.4, pick(HATS, 3), 3.2);
       }
       if (prop && propped > 0.02) p.at(0, 0, smooth(propped), () => PROPS[prop]?.(p, { coat, now, still }));

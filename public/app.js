@@ -1,6 +1,6 @@
 // Runs the evening: who says what, when the rope opens and when the receipt comes out.
 
-import { forHowLong } from './brain/lines.js';
+import { WELCOME, forHowLong, pick } from './brain/lines.js';
 import { LINES, REASONS, RULES } from './brain/rulebook.js';
 import { h } from './dom.js';
 import { NoAnswer, door } from './door.js';
@@ -8,12 +8,14 @@ import { bend } from './neon.js';
 import { postcard } from './postcard.js';
 import { printReceipt } from './receipt.js';
 import { Scene } from './scene.js';
+import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DOZES_OFF_AFTER = 45_000;
 
 const scene = new Scene({ canvas: $('street'), stage: $('stage'), floor: $('floor') });
+const sound = new Sound({ clock: () => scene.now, room: () => scene.state });
 const bubbles = { you: $('your-bubble'), him: $('his-bubble') };
 let club = null; // what the server told us last
 let coat = readCoat();
@@ -39,7 +41,7 @@ function readCoat(fresh = false) {
 
 function placeBubbles() {
   for (const [who, bubble] of Object.entries(bubbles)) {
-    const { x, y, wall, width } = scene.spot(who === 'him' ? 'gus' : 'visitor');
+    const { x, y, wall, width } = scene.spot(who === 'you' ? 'visitor' : scene.state.inside ? 'dj' : 'gus');
     const half = bubble.offsetWidth / 2;
     // not over the sign if there is room beside it, and never over the edge
     const left = Math.max(Math.min(x, wall - half - 8, width - half - 10), Math.min(half + 10, width / 2));
@@ -70,7 +72,8 @@ function youSay(words) {
 function heSays(words, book = false) {
   hush('you');
   show('him', words, book ? 'book' : '');
-  writeDown(book ? 'him book' : 'him', words, book ? 'Rule' : 'Gus');
+  writeDown(book ? 'him book' : 'him', words, book ? 'Rule' : scene.state.inside ? 'DJ' : 'Gus');
+  sound.mumble(words, { voice: scene.state.inside ? 260 : 88 });
   return scene.talk(words);
 }
 
@@ -111,12 +114,14 @@ async function knock() {
   for (const id of ['knock', 'after', 'keep', 'prove', 'leave', 'help']) $(id).hidden = true;
   $('receipt').hidden = false;
   hush();
+  await leaveParty();
   scene.shut();
   scene.care(false);
   if (!scene.state.visitor) await scene.arrive(coat);
   $('status').textContent = '';
   const slow = setTimeout(() => ($('status').textContent = 'He is a heavy sleeper. One moment.'), 1500);
   try {
+    sound.knock();
     const [answer] = await Promise.all([door.knock(), scene.knock()]);
     await scene.getUp();
     heSays(answer.him);
@@ -188,7 +193,7 @@ async function rule(receipt) {
   scene.unmask(receipt.reason);
   print(receipt);
   if (receipt.verdict === 'in') {
-    await scene.letIn();
+    await enterParty(receipt);
   } else if (receipt.verdict === 'message') {
     await scene.write();
   } else {
@@ -200,10 +205,26 @@ async function rule(receipt) {
   await refresh();
 }
 
+async function enterParty({ no }) {
+  await wait(700);
+  hush();
+  await scene.letIn(() => showTitle('inside'));
+  heSays(pick(WELCOME, no));
+}
+
+async function leaveParty() {
+  if (!scene.state.inside) return;
+  hush();
+  await scene.goOutside(() => showTitle('outside'));
+}
+
+const showTitle = (where) => ['inside', 'outside'].forEach((one) => ($(one).hidden = one !== where));
+
 function print(receipt) {
   evening = { ...evening, receipt };
   const paper = printReceipt(receipt, club);
   $('receipt').replaceChildren(h('div', { class: 'roll' }, paper));
+  sound.print();
 }
 
 /** What one can still do after the ruling. */
@@ -270,7 +291,7 @@ function showClub() {
   const { owner, tally, log, bill, nap, scarves, demo } = club;
   for (const name of document.querySelectorAll('[data-owner]')) name.textContent = owner;
   document.querySelector('[data-owner-link]').href = `https://github.com/${owner}`;
-  scene.set({ name: club.sign, scarves, footprints: tally.today.out });
+  scene.set({ name: club.sign, owner, scarves, footprints: tally.today.out });
   $('tally').replaceChildren(
     ...[['knocked', 'knocked'], ['in', 'got in'], ['message', 'left a note'], ['out', 'turned away']].map(([key, words]) => {
       const number = h('dd', {}, String(tally.today[key]));
@@ -377,14 +398,18 @@ $('leave').onsubmit = (event) => {
   event.preventDefault();
   only(async () => {
     const { him, left } = await door.leave({ text: $('leave-text').value, reply: $('leave-reply').value });
-    heSays(him);
     if (left) $('leave').hidden = true;
-    scene.shut();
+    if (left && scene.state.inside) {
+      $('stage').scrollIntoView({ behavior: 'smooth' });
+      await scene.putOnTable();
+    }
+    heSays(him);
   });
 };
 $('forget').onclick = () =>
   only(async () => {
     const { him } = await door.forget();
+    await leaveParty();
     coat = readCoat(true);
     for (const id of ['leave', 'prove', 'keep']) $(id).hidden = true;
     $('receipt').replaceChildren();
@@ -392,6 +417,11 @@ $('forget').onclick = () =>
     await heSays(him);
   });
 $('keep').onclick = () => only(keepPicture);
+$('listen').onclick = async () => {
+  await sound.toggle();
+  $('listen').ariaPressed = String(sound.on);
+  $('listen').title = sound.on ? 'Quiet, please' : 'Listen at the door';
+};
 $('search').onclick = () => only(search);
 $('told').ontoggle = async () => {
   if ($('told').open && $('instructions').textContent === '…') $('instructions').textContent = (await door.instructions()).text;
@@ -399,7 +429,7 @@ $('told').ontoggle = async () => {
 
 // Nobody says anything, so he goes back to sleep. So does the computer he lives in: this page asks for nothing by itself.
 setInterval(() => {
-  if (busy || inConversation || scene.state.asleep || performance.now() - lastMove < DOZES_OFF_AFTER) return;
+  if (busy || inConversation || scene.state.asleep || scene.state.inside || performance.now() - lastMove < DOZES_OFF_AFTER) return;
   hush();
   scene.shut();
   scene.doze();

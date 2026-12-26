@@ -16,9 +16,13 @@
   <canvas id="street" role="img" aria-label="A snowy street at night. A snowman in sunglasses stands in front of the red door of a small club with a neon sign."></canvas>
   <div class="title">
     <h1 data-tubes>Not on the list</h1>
-    <p>Want to reach <b data-owner>me</b>?<br>Get past the snowman.</p>
+    <p id="outside">Want to reach <b data-owner>me</b>?<br>Get past the snowman.</p>
+    <p id="inside" hidden>You got past the snowman.<br>This is where <b data-owner>they</b> will read it.</p>
   </div>
   <div id="floor"></div>
+  <button type="button" id="listen" aria-label="Sound" aria-pressed="false" title="Listen at the door">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.6 7.6 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+  </button>
   <div class="bubble you" id="your-bubble" aria-hidden="true"></div>
   <div class="bubble him" id="his-bubble" aria-hidden="true"></div>
 </header>
