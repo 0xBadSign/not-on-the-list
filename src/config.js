@@ -26,6 +26,7 @@ export const readConfig = () => ({
   claudeUrl: env('CLAUDE_URL'),
   model: env('MODEL', 'claude-opus-5-6'),
   dailyDollars: Number(env('DAILY_DOLLARS', 1)),
+  ring: env('RING_URL') ? { url: env('RING_URL'), body: env('RING_BODY') } : null,
   standing: env('STANDING', '')
     .split('|')
     .map((line) => line.trim())

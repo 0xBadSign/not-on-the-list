@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { signFor } from '../src/config.js';
 import { fillDemo } from '../src/demo.js';
 import { Gus, GusError } from '../src/gus.js';
+import { Phone } from '../src/phone.js';
 import { Pockets } from '../src/pockets.js';
 import { doorMessage, doorPrompt } from '../src/prompts.js';
 import { Purse, priceOf } from '../src/purse.js';
@@ -144,4 +145,21 @@ test('a sign for every name', () => {
   assert.equal(signFor('0xBadSign'), 'BAD SIGN');
   assert.equal(signFor('ada-lovelace'), 'ADA LOVELACE');
   assert.equal(signFor('0x42'), '0X42');
+});
+
+test('the phone gets clean JSON whatever somebody typed, stops at a limit and never throws', async () => {
+  const sent = [];
+  const clock = { at: Date.parse('2026-12-27T20:00:00Z') };
+  const phone = new Phone({ url: 'http://phone', body: '{"chat_id":7,"text":"$TEXT"}', zone: 'UTC', now: () => clock.at, fetch: async (url, { body }) => (sent.push(JSON.parse(body)), { ok: true }) });
+  const nasty = 'He said "$TEXT", $& and \\ then\nleft';
+  assert.equal(await phone.ring(nasty), true);
+  assert.deepEqual(sent, [{ chat_id: 7, text: nasty }]);
+  for (let i = 0; i < 40; i++) await phone.ring('again');
+  assert.equal(sent.length, 25);
+  clock.at += 24 * 60 * 60_000;
+  assert.equal(await phone.ring('a new day'), true);
+
+  const dead = new Phone({ url: 'http://phone', body: '{"text":"$TEXT"}', zone: 'UTC', fetch: async () => { throw new Error('no line'); } });
+  assert.equal(await dead.ring('hello?'), false);
+  assert.throws(() => new Phone({ url: 'http://phone', body: '{"text":"hi"}' }), /TEXT/);
 });

@@ -50,6 +50,13 @@ export const WELCOME = [
   'Come in, it is warm. Too warm for Gus. Their table is the one with the lamp.',
 ];
 
+/** When a message is where it belongs. The last two are the DJ's. */
+export const LEFT = {
+  note: 'Written down. In pencil. My hands are sticks.',
+  table: 'It is on their table. Mind the step on the way out.',
+  rang: 'It is on their table, and their phone just rang. Mind the step on the way out.',
+};
+
 export const GIFTS = {
   carrot: ['A nose. You are offering me a spare nose.', 'I have one. Now I have two. This changes nothing.', 'Rule five. But thank you.'],
   scarf: ['It is warm. I am made of snow. I will wear it anyway.', 'Nice colour. Still no.', 'Another scarf. I am starting to look like a sofa.'],

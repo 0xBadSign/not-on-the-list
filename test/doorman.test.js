@@ -98,6 +98,38 @@ test('when it is serious there is no receipt, no nickname and no line in the pub
   }
 });
 
+test('the phone rings for whoever is let in and for emergencies, and for nobody else', async () => {
+  const rung = [];
+  const phone = { ring: async (text) => rung.push(text) };
+  const visit = async (answer, ...lines) => {
+    const { doorman, list } = openClub({ phone, gus: puppet(answer) });
+    list.add({ name: 'Grandma', word: 'velvet turnip', days: 1 });
+    const { face } = doorman.knock();
+    for (const line of lines) await doorman.say(face, line);
+    return { doorman, face };
+  };
+  await visit({ proposal: 'turn_away', reason: 'selling' }, 'Buy this');
+  await visit({ proposal: 'take_message', reason: 'question', business: 'Asks when the next version is out.' }, 'When is the next version out?');
+  assert.deepEqual(rung, []);
+
+  await visit({ proposal: 'take_message', reason: 'trouble', business: 'May be in danger.' }, 'Please help me');
+  assert.match(rung.pop(), /need help. May be in danger/);
+
+  const guest = await visit({}, 'velvet turnip');
+  assert.match(rung.pop(), /On the guest list as Grandma/);
+  const { him } = await guest.doorman.leave(guest.face, { text: 'Dinner is at six.', reply: 'you know my number' });
+  assert.match(him, /phone just rang/);
+  assert.match(rung.pop(), /Dinner is at six.\nAnswer them here: you know my number/);
+  await guest.doorman.leave(guest.face, { text: 'At seven!' });
+  assert.deepEqual(rung, [], 'one message, one ring');
+
+  const ada = await visit({ proposal: 'let_in', reason: 'business', business: 'Issue 12 cannot wait.' }, 'I am Ada, it is about issue 12');
+  assert.deepEqual(rung, [], 'not on words alone');
+  await ada.doorman.prove(ada.face, 'ada-demo');
+  await ada.doorman.proved(ada.face);
+  assert.match(rung.pop(), /ada-demo is in, and it is really them. Issue 12/);
+});
+
 test('a word on the list melts when its time is over', async () => {
   const { doorman, list, later } = openClub();
   list.add({ name: 'Late', word: 'velvet turnip', days: 1 });
@@ -168,13 +200,13 @@ test('inside there is room for a longer message, outside there is not', async ()
   list.add({ name: 'Friend', word: 'velvet turnip' });
   const inside = doorman.knock().face;
   await doorman.say(inside, 'velvet turnip');
-  assert.equal(doorman.leave(inside, { text: 'x'.repeat(900), reply: 'me@somewhere' }).left, true);
+  assert.equal((await doorman.leave(inside, { text: 'x'.repeat(900), reply: 'me@somewhere' })).left, true);
   assert.equal([...book.inbox[0].text].length, 500);
   assert.equal(book.inbox[0].reply, 'me@somewhere');
 
   const outside = doorman.knock().face;
   await doorman.say(outside, 'Quick call? Huge synergy!');
-  assert.equal(doorman.leave(outside, { text: 'please' }).closed, 'gone');
+  assert.equal((await doorman.leave(outside, { text: 'please' })).closed, 'gone');
   assert.equal(book.inbox.length, 1);
 });
 

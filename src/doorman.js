@@ -4,7 +4,7 @@
 // from the rule book. This file only carries things from one to the other and keeps the books.
 
 import { byHeart, soundsLikeDanger } from '../public/brain/heart.js';
-import { CLOSED, GIFTS, ON_THE_LIST, PROOF, forHowLong, greeting, onSecondThought, pick } from '../public/brain/lines.js';
+import { CLOSED, GIFTS, LEFT, ON_THE_LIST, PROOF, forHowLong, greeting, onSecondThought, pick } from '../public/brain/lines.js';
 import { LINES, LINE_LENGTH, decide, overruled } from '../public/brain/rulebook.js';
 import { DAY, HOUR, wallClock } from './clock.js';
 import { GitHubError } from './github.js';
@@ -20,8 +20,8 @@ const count = () => ({ knocked: 0, in: 0, message: 0, out: 0 });
 export class Doorman {
   #busy = new Set();
 
-  constructor({ store, guests, list, proof, github, naps, gus = null, zone, now = Date.now, random = Math.random }) {
-    Object.assign(this, { store, guests, list, proof, github, naps, gus, zone, now, random });
+  constructor({ store, guests, list, proof, github, naps, gus = null, phone = null, zone, now = Date.now, random = Math.random }) {
+    Object.assign(this, { store, guests, list, proof, github, naps, gus, phone, zone, now, random });
   }
 
   get #book() {
@@ -52,6 +52,7 @@ export class Doorman {
       scarves,
       bill: { today: purse.day === this.#date ? purse.spent : 0, total: purse.total },
       voice: Boolean(this.gus?.purse.canPay({ guest: true })),
+      rings: Boolean(this.phone),
       you: guest && {
         nickname: guest.nickname,
         last: guest.last,
@@ -198,6 +199,8 @@ export class Doorman {
         read: false,
       });
     }
+    if (answer.reason === 'trouble') this.phone?.ring(`Somebody at your door may need help. ${answer.business || ''}`);
+    else if (ruling.verdict === 'in') this.phone?.ring(`${guest.github?.login ?? guest.nickname ?? 'Somebody'} is in. ${answer.business || ''}`);
     guest.last = answer.reason === 'trouble' ? 'trouble' : ruling.verdict;
     knock.ruling = { ...ruling, no, at, reason: answer.reason };
     knock.receipt = {
@@ -259,20 +262,25 @@ export class Doorman {
     knock.ruling = { ...knock.ruling, ...ruling };
     knock.receipt = { ...knock.receipt, ...ruling, proved: login };
     this.store.save();
+    this.phone?.ring(`${login} is in, and it is really them. ${message?.business ?? ''}`);
     return { him: `${PROOF.yes} Go on in.`, login, receipt: knock.receipt };
   }
 
   /** Past the rope there is a bit more room: a longer message, and a way to answer it. */
-  leave(id, { text, reply }) {
+  async leave(id, { text, reply }) {
     const guest = this.guests.find(id);
     const { ruling } = guest?.knock ?? {};
     const message = ruling && ruling.verdict !== 'out' && this.#book.inbox.find((entry) => entry.id === ruling.no && entry.face === id);
     if (!message) return { him: CLOSED.gone, closed: 'gone' };
+    const isFirst = !message.text;
     if (ruling.verdict === 'in') message.text = tidy(text, 500) || message.text;
     message.reply = tidy(reply, 120) || message.reply;
     message.read = false;
     this.store.save();
-    return { him: ruling.verdict === 'in' ? 'It is on their table. Mind the step on the way out.' : 'Written down. In pencil. My hands are sticks.', left: true };
+    if (ruling.verdict !== 'in') return { him: LEFT.note, left: true };
+    const words = `${message.github ?? message.nickname ?? 'Somebody'}: ${message.text ?? '(nothing)'}${message.reply ? `\nAnswer them here: ${message.reply}` : ''}`;
+    const rang = isFirst && message.text && (await this.phone?.ring(words));
+    return { him: rang ? LEFT.rang : LEFT.table, left: true };
   }
 
   forget(id) {

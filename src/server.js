@@ -13,6 +13,7 @@ import { GuestList } from './guestlist.js';
 import { Guests } from './guests.js';
 import { Gus } from './gus.js';
 import { Naps } from './naps.js';
+import { Phone } from './phone.js';
 import { Pockets } from './pockets.js';
 import { doorPrompt, reportPrompt } from './prompts.js';
 import { Proof } from './proof.js';
@@ -29,8 +30,9 @@ if (!isLogin(owner)) {
   console.error('Whose door is it? Set OWNER to a GitHub name, or start with --demo.');
   process.exit(1);
 }
-const house = { owner, sign: config.sign ?? signFor(owner), standing: config.standing };
 const { zone } = config;
+const phone = config.ring && !demo ? new Phone({ ...config.ring, zone }) : null;
+const house = { owner, sign: config.sign ?? signFor(owner), standing: config.standing, rings: Boolean(phone) };
 
 const store = new Store(join(config.data, demo ? 'demo.json' : 'book.json'));
 const book = await store.open();
@@ -68,7 +70,7 @@ const web = createWeb({
   staff,
   morning,
   instructions,
-  doorman: new Doorman({ store, guests, list, github, naps, gus, zone, proof: new Proof({ github, store }) }),
+  doorman: new Doorman({ store, guests, list, github, naps, gus, phone, zone, proof: new Proof({ github, store }) }),
   pockets: new Pockets({ folders: [fileURLToPath(new URL('..', import.meta.url)), config.data], list, github, naps, instructions }),
 });
 web.listen(config.port, '0.0.0.0', () => {

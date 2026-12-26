@@ -11,7 +11,7 @@ import { Store } from '../src/store.js';
 
 export const MINUTE = 60_000;
 
-export function openClub({ gus = null, words } = {}) {
+export function openClub({ gus = null, phone = null, words } = {}) {
   const clock = { at: Date.parse('2026-12-27T20:00:00Z') };
   const now = () => clock.at;
   const store = new Store('/nowhere', { now });
@@ -23,7 +23,7 @@ export function openClub({ gus = null, words } = {}) {
   words ??= () => Object.values(store.book.guests).flatMap(({ proof }) => proof?.word ?? []);
   const github = new GitHub({ owner: 'owner-demo', base: 'http://demo', fetch: demoGitHub({ owner: 'owner-demo', words }) });
   const proof = new Proof({ github, store, now });
-  const doorman = new Doorman({ store, guests, list, proof, github, naps, gus, zone: 'UTC', now, random: () => 0 });
+  const doorman = new Doorman({ store, guests, list, proof, github, naps, gus, phone, zone: 'UTC', now, random: () => 0 });
   return { doorman, store, guests, list, naps, github, proof, book: store.book, later: (minutes) => (clock.at += minutes * MINUTE), now };
 }
 

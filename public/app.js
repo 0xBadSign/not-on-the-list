@@ -288,7 +288,7 @@ async function checkWord() {
 const clock = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 function showClub() {
-  const { owner, tally, log, bill, nap, scarves, demo } = club;
+  const { owner, tally, log, bill, nap, scarves, rings, demo } = club;
   for (const name of document.querySelectorAll('[data-owner]')) name.textContent = owner;
   document.querySelector('[data-owner-link]').href = `https://github.com/${owner}`;
   scene.set({ name: club.sign, owner, scarves, footprints: tally.today.out });
@@ -306,6 +306,7 @@ function showClub() {
   );
   $('bill').textContent = `${tally.ever.knocked} visitors so far. He slept through ${Math.round(nap.share * 100)}% of the last day, and all his thinking has cost $${bill.total.toFixed(2)}.`;
   $('demo').hidden = !demo;
+  $('rings').hidden = !rings;
 }
 
 async function refresh() {

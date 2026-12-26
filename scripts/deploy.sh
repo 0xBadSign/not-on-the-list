@@ -4,7 +4,7 @@
 #   SPRITE=not-on-the-list SETTINGS=.private/env scripts/deploy.sh
 #
 # SETTINGS is a file like .env.example. His memory stays where it is, in ~/.gus on the Sprite's disk.
-# Nothing here makes the door public. That is one more command, and it is yours: fly sprites url update --auth public
+# Nothing here makes the door public. That is one more command, and it is yours: fly sprites config update not-on-the-list --url-auth public
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,7 +25,7 @@ echo "Packing"
 box=$(mktemp -d)
 trap 'rm -rf "$box"' EXIT
 # everything travels in the box, because once he is locked in he cannot download anything
-tar czf "$box/club.tgz" --exclude='*.map' --exclude='*.d.ts' --exclude='*.d.mts' src public package.json node_modules
+tar czf "$box/club.tgz" --exclude='*.map' --exclude='*.d.ts' --exclude='*.d.mts' src public scripts/morning.sh package.json node_modules
 cp "$SETTINGS" "$box/env"
 
 echo "Carrying it over"
@@ -43,9 +43,11 @@ echo "Opening the door"
 inside "curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8080/ && ps -eo lstart,cmd | grep '[s]rc/server.js'"
 
 echo "Setting the alarm for the morning note"
-if ! "$FLY" sprites automations list -o "$ORG" "$SPRITE" 2>/dev/null | grep -q morning; then
-  "$FLY" sprites automations create -o "$ORG" "$SPRITE" morning --cron "${MORNING#*:} ${MORNING%:*} * * *" --timezone "${ZONE:-UTC}" \
-    --exec --after sleep_if_woken --timeout 2m -- /bin/bash -lc "cd $CLUB && node src/ring.js morning"
+alarm=(--exec --after sleep_if_woken --timeout 2m -- /bin/bash -lc "bash $CLUB/scripts/morning.sh")
+if "$FLY" sprites automations get -o "$ORG" "$SPRITE" morning > /dev/null 2>&1; then
+  "$FLY" sprites automations update -o "$ORG" "$SPRITE" morning "${alarm[@]}"
+else
+  "$FLY" sprites automations create -o "$ORG" "$SPRITE" morning --cron "${MORNING#*:} ${MORNING%:*} * * *" --timezone "${ZONE:-UTC}" "${alarm[@]}"
 fi
 
 echo "Locking him out of the internet"
