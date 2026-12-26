@@ -18,9 +18,9 @@ const when = (at) => new Date(at).toLocaleString('en-GB', { weekday: 'short', da
 function showNote([report, ...older]) {
   if (!report) return $('note').replaceChildren(h('p', {}, 'No note yet. He writes at eight in the morning.'));
   return $('note').replaceChildren(
-    h('p', {}, report.note),
+    ...report.note.split('\n').map((line) => h('p', {}, line)),
     h('footer', {}, 'Gus ', h('span', {}, `${when(report.at)}, ${report.came} came`)),
-    older.length > 0 && h('details', {}, h('summary', {}, 'Older notes'), ...older.map(({ at, note }) => h('p', {}, h('span', { class: 'small' }, `${when(at)} `), note))),
+    older.length > 0 && h('details', {}, h('summary', {}, 'Older notes'), ...older.map(({ at, note }) => h('p', {}, h('span', { class: 'small' }, `${when(at)} `), note.replaceAll('\n', ' ')))),
   );
 }
 

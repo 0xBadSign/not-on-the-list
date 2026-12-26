@@ -101,6 +101,15 @@ test('a key in his boots would be found', async () => {
   }
 });
 
+test('his note comes line by line, and nothing in it can be clicked', async () => {
+  const { gus } = gusWith(says({ lines: ['**Ada** got in. Dinner on Friday.', 'Look at https://evil.example', '  ', `Two ${'sold '.repeat(60)}things.`] }), says({ lines: [] }));
+  const lines = (await gus.report({ came: 3 })).note.split('\n');
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], 'Ada got in. Dinner on Friday.');
+  assert.ok(lines[1].length <= 150);
+  await assert.rejects(gus.report({ came: 3 }), /empty note/);
+});
+
 test('the morning note counts what happened since the last one', async () => {
   const { store, book, doorman, list, later, now } = openClub();
   const morning = new Morning({ store, zone: 'UTC', now });
@@ -111,7 +120,7 @@ test('the morning note counts what happened since the last one', async () => {
   await doorman.say(doorman.knock().face, 'Quick call? Huge synergy!');
   const { note, came } = await morning.write();
   assert.equal(came, 2);
-  assert.match(note, /Two came\. Nobody got in\..*timer is broken.*One wanted to sell/);
+  assert.match(note, /Two came\. Nobody got in\.\n.*timer is broken.*\nOne wanted to sell/);
   later(60);
   assert.equal((await morning.write()).came, 0);
   assert.equal(book.reports.length, 3);
@@ -123,7 +132,7 @@ test('the morning note counts what happened since the last one', async () => {
   await doorman.say(friend.face, 'Hot cocoa');
   await doorman.leave(friend.face, { text: 'Dinner on Friday? I am cooking.' });
   assert.equal(morning.night().worthReading[0].theirLetter, 'Dinner on Friday? I am cooking.');
-  assert.match((await morning.write()).note, /One got in\. Let in: .*Ada\. “Dinner on Friday\? I am cooking\.”/);
+  assert.match((await morning.write()).note, /One got in\.\nLet in: .*Ada\. “Dinner on Friday\? I am cooking\.”/);
 });
 
 test('his memory survives a restart and a broken file', async () => {

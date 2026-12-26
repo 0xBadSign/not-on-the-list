@@ -86,11 +86,11 @@ export class Gus {
     };
   }
 
-  /** The note he leaves in the morning. */
+  /** The note he leaves in the morning, a line for each matter. */
   async report(night) {
     const { answer, cost } = await this.#ask({ system: this.reportInstructions, message: JSON.stringify(night), schema: reportSchema, maxTokens: 2000 });
-    const note = spoken(answer.note, 480);
-    if (!note) throw new GusError('left an empty note');
-    return { note, cost };
+    const lines = [answer.lines].flat().map((line) => spoken(line, LIMIT.line)).filter(Boolean);
+    if (!lines.length) throw new GusError('left an empty note');
+    return { note: lines.slice(0, 6).join('\n'), cost };
   }
 }

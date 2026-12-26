@@ -33,12 +33,12 @@ export class Morning {
   /** The same note without a voice: counted, not composed. */
   static byHeart(night) {
     if (!night.came) return 'Nobody came. I counted snowflakes. I lost count.';
-    const line = [`${word(night.came)} came. ${word(night.in)} got in.`];
-    if (night.reasons.trouble) line.unshift('Somebody needed help. Read that one first.');
-    for (const { kind, nickname, business, theirLetter } of night.worthReading.slice(0, 3)) line.push(`${kind === 'in' ? 'Let in' : 'Wrote down'}: ${nickname ?? 'somebody'}. ${business}${theirLetter ? ` “${theirLetter}”` : ''}`);
-    if (night.reasons.selling) line.push(`${word(night.reasons.selling)} wanted to sell something.`);
-    if (night.reasons.trick) line.push(`${word(night.reasons.trick)} tried to talk me out of my rules.`);
-    return line.join(' ');
+    const lines = [`${word(night.came)} came. ${word(night.in)} got in.`];
+    if (night.reasons.trouble) lines.unshift('Somebody needed help. Read that one first.');
+    for (const { kind, nickname, business, theirLetter } of night.worthReading.slice(0, 3)) lines.push(`${kind === 'in' ? 'Let in' : 'Wrote down'}: ${nickname ?? 'somebody'}. ${business}${theirLetter ? ` “${theirLetter}”` : ''}`);
+    const { selling, trick } = night.reasons;
+    const rest = [selling && `${word(selling)} wanted to sell something.`, trick && `${word(trick)} tried to talk me out of my rules.`].filter(Boolean);
+    return [...lines, rest.join(' ')].filter(Boolean).join('\n');
   }
 
   async write() {
