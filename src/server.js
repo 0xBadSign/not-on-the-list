@@ -23,6 +23,7 @@ import { Morning } from './report.js';
 import { Saves } from './saves.js';
 import { Staff } from './staff.js';
 import { Store } from './store.js';
+import { Voice } from './voice.js';
 import { createWeb } from './web.js';
 
 const demo = process.argv.includes('--demo');
@@ -64,6 +65,8 @@ const gus =
 const morning = new Morning({ store, gus, zone });
 const saves = Saves.possible ? new Saves() : null;
 const staff = new Staff(store);
+const spoken = house.sign.toLowerCase().replace(/(^| )\w/g, (letter) => letter.toUpperCase()); // nobody can read 0xBadSign aloud
+const voice = config.voice ? new Voice({ ...config.voice, store, zone, names: [[owner, spoken]] }) : null;
 const web = createWeb({
   house,
   demo,
@@ -72,6 +75,7 @@ const web = createWeb({
   list,
   staff,
   morning,
+  voice,
   instructions,
   doorman: new Doorman({ store, guests, list, github, naps, gus, phone, zone, proof: new Proof({ github, store }) }),
   pockets: new Pockets({ folders: [fileURLToPath(new URL('..', import.meta.url)), config.data], list, github, naps, instructions }),

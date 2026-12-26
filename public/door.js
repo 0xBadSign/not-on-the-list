@@ -3,9 +3,10 @@
 export class NoAnswer extends Error {}
 
 async function call(what, body) {
+  const recording = body instanceof Blob;
   let response;
   try {
-    response = await fetch(`/api/${what}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch(`/api/${what}`, body && { method: 'POST', headers: { 'content-type': recording ? body.type : 'application/json' }, body: recording ? body : JSON.stringify(body) });
   } catch {
     throw new NoAnswer('Nobody answers. The line is dead, or you are.');
   }
@@ -19,6 +20,7 @@ export const door = {
   instructions: () => call('instructions'),
   knock: () => call('knock', {}),
   say: (text) => call('say', { text }),
+  hear: (recording) => call('hear', recording),
   gift: (what) => call('gift', { what }),
   prove: (login) => call('prove', { login }),
   proved: () => call('proved', {}),

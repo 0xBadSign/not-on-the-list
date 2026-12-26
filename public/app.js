@@ -4,6 +4,7 @@ import { WELCOME, forHowLong, pick } from './brain/lines.js';
 import { LINES, REASONS, RULES } from './brain/rulebook.js';
 import { h } from './dom.js';
 import { NoAnswer, door } from './door.js';
+import { canListen, listen } from './ears.js';
 import { bend } from './neon.js';
 import { postcard } from './postcard.js';
 import { Present } from './present.js';
@@ -14,15 +15,18 @@ import { Sound } from './sound.js';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DOZES_OFF_AFTER = 45_000;
+const PACE = { gus: 0.92, dj: 1.16 }; // so much snow makes a voice slow and deep. A penguin is the other way round
 
 const scene = new Scene({ canvas: $('street'), stage: $('stage'), floor: $('floor') });
 const sound = new Sound({ clock: () => scene.now, room: () => scene.state });
+scene.mouth = () => sound.mouth;
 const bubbles = { you: $('your-bubble'), him: $('his-bubble') };
 let club = null; // what the server told us last
 let coat = readCoat();
 let inConversation = false;
 let lastMove = performance.now();
 let evening = null; // the last exchange and its receipt, for the picture
+let aloud = null; // whether they want to hear him. Null until they have knocked one way or the other
 
 /** So that you look the same when you come back. Only a number for the drawing, he never hears about it. */
 function readCoat(fresh = false) {
@@ -60,7 +64,11 @@ function show(who, words, look = '') {
   placeBubbles();
   requestAnimationFrame(() => bubble.classList.add('shown'));
 }
-const hush = (...who) => (who.length ? who : ['you', 'him']).forEach((one) => bubbles[one].classList.remove('shown'));
+function hush(...who) {
+  if (!who.length) who = ['you', 'him'];
+  for (const one of who) bubbles[one].classList.remove('shown');
+  if (who.includes('him')) sound.quiet();
+}
 
 const writeDown = (who, words, name) => $('said').append(h('li', { class: who }, h('b', {}, name), h('span', {}, words)));
 
@@ -69,13 +77,61 @@ function youSay(words) {
   writeDown('you', words, 'You');
 }
 
-/** One speaks at a time. What was said before is written down under the street. */
-function heSays(words, book = false) {
+/** One speaks at a time. What was said before is written down under the street. Without a recording he mumbles. */
+function heSays(words, { book = false, recording = null } = {}) {
+  const { inside } = scene.state;
   hush('you');
   show('him', words, book ? 'book' : '');
-  writeDown(book ? 'him book' : 'him', words, book ? 'Rule' : scene.state.inside ? 'DJ' : 'Gus');
-  sound.mumble(words, { voice: scene.state.inside ? 260 : 88 });
+  writeDown(book ? 'him book' : 'him', words, book ? 'Rule' : inside ? 'DJ' : 'Gus');
+  if (recording) return scene.talk(words, sound.speak(recording, inside ? PACE.dj : PACE.gus) * 1000);
+  sound.mumble(words, { voice: inside ? 260 : 88 });
   return scene.talk(words);
+}
+
+/** Whoever listens gets words and voice together, so the voice is fetched before he opens his mouth. */
+async function voiceFor({ voice }) {
+  if (!voice || !sound.on) return {};
+  const recording = (line, who) => line && sound.fetch(`/api/voice?line=${line}&who=${who}`);
+  const him = await Promise.race([recording(voice.him, scene.state.inside ? 'dj' : 'gus'), wait(3000)]);
+  return { him, then: recording(voice.then, 'gus'), welcome: recording(voice.welcome, 'dj') };
+}
+
+/** For everything that is over after one line. */
+const reply = async (answer) => heSays(answer.him, { recording: (await voiceFor(answer)).him });
+
+async function listenIn(on) {
+  aloud = on;
+  await sound.toggle(on);
+  $('listen').ariaPressed = String(sound.on);
+  $('listen').title = sound.on ? 'Quiet, please' : 'Listen at the door';
+}
+
+/** Talking instead of typing. What he understood is shown like everything else one says to him. */
+let ears = null;
+async function hearOut() {
+  const button = $('mic');
+  const line = $('line');
+  const { placeholder } = line;
+  try {
+    ears = await listen((level) => button.style.setProperty('--level', level.toFixed(2)));
+    await listenIn(true); // who talks wants to hear the answer
+    sound.quiet();
+    sound.soften(0.08);
+    button.ariaPressed = 'true';
+    line.placeholder = 'He is listening…';
+    const recording = await ears.recording;
+    if (!recording) throw new NoAnswer('I heard snow fall. Nothing else.');
+    const { text } = await door.hear(recording);
+    if (!text) throw new NoAnswer('I heard something. It was not words.');
+    return text;
+  } catch (error) {
+    throw error instanceof DOMException ? new NoAnswer('Your browser keeps the microphone to itself. Write it down for me.') : error;
+  } finally {
+    ears = null;
+    button.ariaPressed = 'false';
+    line.placeholder = placeholder;
+    sound.soften(1);
+  }
 }
 
 function showLines(left) {
@@ -85,6 +141,7 @@ function showLines(left) {
 
 function openMouth(open) {
   $('speak').hidden = $('ideas').hidden = !open;
+  $('mic').hidden = !club?.aloud || !canListen();
   if (!open) return;
   $('line').value = '';
   if (matchMedia('(hover: hover)').matches) $('line').focus({ preventScroll: true });
@@ -124,8 +181,8 @@ async function knock() {
   try {
     sound.knock();
     const [answer] = await Promise.all([door.knock(), scene.knock()]);
-    await scene.getUp();
-    heSays(answer.him);
+    const [{ him }] = await Promise.all([voiceFor(answer), scene.getUp()]);
+    heSays(answer.him, { recording: him });
     if (answer.closed) return closed();
     inConversation = true;
     showLines(answer.linesLeft);
@@ -155,8 +212,10 @@ async function say(words) {
   scene.think(true);
   const slow = setTimeout(() => (hush('you'), show('him', '…')), 1600);
   let answer;
+  let voice;
   try {
     [answer] = await Promise.all([door.say(text), wait(900)]);
+    voice = await voiceFor(answer);
   } catch (error) {
     openMouth(true);
     $('line').value = text;
@@ -166,7 +225,7 @@ async function say(words) {
     scene.think(false);
   }
   if (answer.help) return help(answer);
-  const spoken = heSays(answer.him);
+  const spoken = heSays(answer.him, { recording: voice.him });
   if (answer.linesLeft !== undefined) showLines(answer.linesLeft);
   if (answer.closed) return closed();
   if (!answer.receipt) return openMouth(true);
@@ -174,27 +233,29 @@ async function say(words) {
   await spoken;
   if (answer.then) {
     await wait(500);
-    await heSays(answer.then, true);
+    await heSays(answer.then, { book: true, recording: await voice.then });
   }
-  await rule(answer.receipt);
+  await rule(answer.receipt, voice);
 }
 
-/** No jokes, no stamp, no receipt. */
+/** No jokes, no stamp, no receipt, no music. */
 async function help({ him }) {
   inConversation = false;
+  listenIn(false);
+  for (const id of ['receipt', 'keep', 'leave', 'prove']) $(id).hidden = true;
+  $('help').hidden = $('after').hidden = false;
+  await leaveParty();
   scene.care();
   await heSays(him);
-  $('receipt').hidden = true;
-  $('help').hidden = $('after').hidden = false;
   $('help').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function rule(receipt) {
+async function rule(receipt, voice) {
   inConversation = false;
   scene.unmask(receipt.reason);
   print(receipt);
   if (receipt.verdict === 'in') {
-    await enterParty(receipt);
+    await enterParty(receipt, voice);
   } else if (receipt.verdict === 'message') {
     await scene.write();
   } else {
@@ -206,11 +267,11 @@ async function rule(receipt) {
   await refresh();
 }
 
-async function enterParty({ no }) {
+async function enterParty({ no }, { welcome }) {
   await wait(700);
   hush();
   await scene.letIn(() => showTitle('inside'));
-  heSays(pick(WELCOME, no));
+  heSays(pick(WELCOME, no), { recording: await welcome });
 }
 
 async function leaveParty() {
@@ -273,8 +334,8 @@ function openProof(text = 'Anybody can say a name. What is your GitHub name?') {
 async function giveWord() {
   const login = $('login').value.trim().replace(/^@/, '');
   if (!login) return;
-  const { him, word } = await door.prove(login);
-  heSays(him);
+  const { word, ...answer } = await door.prove(login);
+  reply(answer);
   if (!word) return;
   $('word').textContent = word;
   $('prove-text').textContent = 'Then I will go and look.';
@@ -284,13 +345,14 @@ async function giveWord() {
 
 async function checkWord() {
   scene.think(true);
-  const { him, login, receipt } = await door.proved().finally(() => scene.think(false));
-  const spoken = heSays(him);
+  const { login, receipt, ...answer } = await door.proved().finally(() => scene.think(false));
+  const voice = await voiceFor(answer);
+  const spoken = heSays(answer.him, { recording: voice.him });
   if (!login) return;
   $('prove').hidden = true;
   if (!receipt) return;
   await spoken;
-  await rule(receipt);
+  await rule(receipt, voice);
 }
 
 // ---- the rest of the page ----
@@ -320,6 +382,8 @@ function showClub() {
   $('understudy').hidden = !understudy;
   if (understudy) for (const link of document.querySelectorAll('[data-original]')) Object.assign(link, { href: understudy, textContent: new URL(understudy).host });
   $('rings').hidden = !rings;
+  $('talks').hidden = !club.aloud;
+  $('tiptoe').hidden = !club.aloud || aloud !== null;
   $('source').hidden = !source;
   if (source) $('source').href = source;
 }
@@ -396,15 +460,21 @@ async function open() {
   }
 }
 
-$('knock').onclick = $('again').onclick = () => only(knock);
-$('speak').onsubmit = (event) => (event.preventDefault(), only(() => say($('line').value)));
+$('knock').onclick = $('again').onclick = () =>
+  only(async () => {
+    if (club.aloud && aloud === null) await listenIn(true);
+    await knock();
+  });
+$('tiptoe').onclick = () => ((aloud = false), only(knock));
+$('mic').onclick = () => (ears ? ears.stop() : only(async () => say(await hearOut())));
+$('speak').onsubmit = (event) => (event.preventDefault(), ears ? ears.stop() : only(() => say($('line').value)));
 for (const idea of document.querySelectorAll('.chips button')) idea.onclick = () => only(() => say(idea.textContent));
 for (const gift of document.querySelectorAll('[data-gift]')) {
   gift.onclick = () =>
     only(async () => {
-      const { him, scarves } = await door.gift(gift.dataset.gift);
+      const { scarves, ...answer } = await door.gift(gift.dataset.gift);
       if (scarves !== undefined) scene.set({ scarves });
-      await heSays(him);
+      await reply(answer);
     });
 }
 $('prove-open').onclick = () => (openProof(), $('login').focus());
@@ -413,31 +483,28 @@ $('prove-check').onclick = () => only(checkWord);
 $('leave').onsubmit = (event) => {
   event.preventDefault();
   only(async () => {
-    const { him, left } = await door.leave({ text: $('leave-text').value, reply: $('leave-reply').value });
+    const { left, ...answer } = await door.leave({ text: $('leave-text').value, reply: $('leave-reply').value });
     if (left) $('leave').hidden = true;
+    if (answer.help) return help(answer);
     if (left && scene.state.inside) {
       $('stage').scrollIntoView({ behavior: 'smooth' });
       await scene.putOnTable();
     }
-    heSays(him);
+    await reply(answer);
   });
 };
 $('forget').onclick = () =>
   only(async () => {
-    const { him } = await door.forget();
+    const answer = await door.forget();
     await leaveParty();
     coat = readCoat(true);
     for (const id of ['leave', 'prove', 'keep']) $(id).hidden = true;
     $('receipt').replaceChildren();
     $('said').replaceChildren();
-    await heSays(him);
+    await reply(answer);
   });
 $('keep').onclick = () => only(keepPicture);
-$('listen').onclick = async () => {
-  await sound.toggle();
-  $('listen').ariaPressed = String(sound.on);
-  $('listen').title = sound.on ? 'Quiet, please' : 'Listen at the door';
-};
+$('listen').onclick = () => listenIn(!sound.on);
 $('search').onclick = () => only(search);
 const present = new Present({ canvas: $('card'), seed: 4, address: location.host });
 $('whose').oninput = () => {

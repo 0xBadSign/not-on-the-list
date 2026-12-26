@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WELCOME, pick } from '../public/brain/lines.js';
 import { DAY, HOUR } from './clock.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
@@ -22,6 +23,7 @@ const HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
+const RECORDING = 400_000; // twelve seconds, also from a browser that does not care about size
 const CROWD = 40; // so many visitors may stand behind a missing address
 
 /** At most `limit` times per `span` for each address. */
@@ -67,10 +69,10 @@ const cookiesOf = ({ headers }) =>
       .filter(([name, value]) => name && value),
   );
 
-async function readBody(request, limit = 4096) {
+async function readBytes(request, type, limit) {
   const site = request.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') throw new WebError(403, 'Use the front door.');
-  if (!request.headers['content-type']?.startsWith('application/json')) throw new WebError(415, 'Say it in JSON.');
+  if (!request.headers['content-type']?.startsWith(type)) throw new WebError(415, 'He did not understand a word.');
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
@@ -78,8 +80,13 @@ async function readBody(request, limit = 4096) {
     if (size > limit) throw new WebError(413, 'Too long. He has a short attention span.');
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readBody(request) {
+  const bytes = await readBytes(request, 'application/json', 4096);
   try {
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const body = JSON.parse(bytes.toString('utf8'));
     if (typeof body === 'object' && body !== null) return body;
   } catch {
     // answered below, like everything else that is not an object
@@ -89,7 +96,7 @@ async function readBody(request, limit = 4096) {
 
 const originOf = ({ headers }) => (/^[\w.:-]+$/.test(headers.host ?? '') ? `${headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${headers.host}` : '');
 
-export function createWeb({ house, doorman, pockets, staff, list, morning, naps, store, instructions, demo = false }) {
+export function createWeb({ house, doorman, pockets, staff, list, morning, naps, store, instructions, voice = null, demo = false }) {
   const patience = {
     knock: new Patience(30),
     say: new Patience(90),
@@ -97,6 +104,8 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     proved: new Patience(20),
     pockets: new Patience(12),
     key: new Patience(10),
+    voice: new Patience(200),
+    hear: new Patience(40),
   };
   let lastSearch = { at: 0, result: null };
 
@@ -112,9 +121,17 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
     if (!patience[what].allows(addressOf(request))) throw new WebError(429, 'Slow down. He is made of snow.');
   };
 
+  /** With a voice, everything he says comes with a ticket to hear it. Not when somebody needs help: then the show is over. */
+  const withTickets = (answer) => {
+    if (!voice || !answer.him || answer.help) return answer;
+    const { him, then, receipt } = answer;
+    const welcome = receipt?.verdict === 'in' ? pick(WELCOME, receipt.no) : null;
+    return { ...answer, voice: { him: voice.ticket(him), then: voice.ticket(then), welcome: voice.ticket(welcome) } };
+  };
+
   /** Everybody may come in here. `face` is the cookie, `body` what was sent. */
   const visitors = {
-    'GET /api/door': ({ face }) => ({ ...doorman.view(face), sign: house.sign, owner: house.owner, source: house.source, demo }),
+    'GET /api/door': ({ face }) => ({ ...doorman.view(face), sign: house.sign, owner: house.owner, source: house.source, aloud: Boolean(voice), demo }),
     'GET /api/instructions': () => ({ text: instructions }),
     'POST /api/knock': ({ face, request }) => {
       slowDown('knock', request);
@@ -142,6 +159,22 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
         lastSearch = { at: Date.now(), result: pockets.search() };
       }
       return { at: new Date(lastSearch.at).toISOString(), found: await lastSearch.result };
+    },
+    'GET /api/voice': async ({ query, request }) => {
+      slowDown('voice', request);
+      const sound = await voice?.say(query.get('line'), query.get('who')).catch((error) => console.error(`no voice: ${error.message}`));
+      if (!sound) throw new WebError(404, 'He has nothing to say.');
+      return [sound, { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=86400' }];
+    },
+    'POST /api/hear': async ({ face, body, request }) => {
+      if (!voice || !doorman.isTalkingTo(face)) throw new WebError(409, 'Knock first.');
+      slowDown('hear', request);
+      try {
+        return { text: await voice.hear(body, request.headers['content-type']) };
+      } catch (error) {
+        console.error(`deaf: ${error.message}`);
+        throw new WebError(503, 'I have snow in my ears. Write it down for me.');
+      }
     },
     'POST /api/staff/in': ({ body, request }) => {
       slowDown('key', request);
@@ -197,7 +230,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
   const web = createServer(async (request, response) => {
     try {
       naps.tick(); // this may be the call that woke him
-      const { pathname } = new URL(request.url, 'http://door');
+      const { pathname, searchParams: query } = new URL(request.url, 'http://door');
       const route = `${request.method} ${pathname}`;
       const { face, staff: session } = cookiesOf(request);
       const forStaff = Object.hasOwn(employees, route);
@@ -206,9 +239,9 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
         throw new WebError(405, 'Not through this door.');
       }
       if (forStaff && !staff.knows(session)) throw new WebError(401, 'Staff only.');
-      const body = request.method === 'POST' ? await readBody(request) : null;
-      const answer = await (forStaff ? employees : visitors)[route]({ request, face, session, body });
-      return Array.isArray(answer) ? send(response, 200, ...answer) : send(response, 200, answer);
+      const body = request.method !== 'POST' ? null : route === 'POST /api/hear' ? await readBytes(request, 'audio/', RECORDING) : await readBody(request);
+      const [answer, headers] = [await (forStaff ? employees : visitors)[route]({ request, face, session, query, body })].flat();
+      return send(response, 200, forStaff || Buffer.isBuffer(answer) ? answer : withTickets(answer), headers);
     } catch (error) {
       const status = error instanceof URIError ? 400 : (error.status ?? 500);
       if (!(error instanceof WebError) && status >= 500) console.error(error);

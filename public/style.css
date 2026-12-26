@@ -322,6 +322,60 @@ main > section {
   cursor: progress;
 }
 
+.knocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+#tiptoe {
+  padding: 14px 12px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 500 17px/1.2 var(--text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+#knock[hidden] + #tiptoe {
+  display: none;
+}
+
+#tiptoe:hover {
+  color: var(--ink);
+}
+
+#mic {
+  --level: 0;
+  width: 54px;
+  padding: 13px;
+  border: 1.5px solid #b9c7d9;
+  background: #fff;
+  color: var(--ink);
+}
+
+#mic:hover {
+  background: #f1f6fb;
+}
+
+#mic svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+#mic[aria-pressed='true'] {
+  border-color: var(--red);
+  background: var(--red);
+  box-shadow: 0 0 0 calc(3px + var(--level) * 15px) rgb(179 40 63 / 0.25);
+  color: #fff;
+}
+
 .status {
   font-size: 19px;
 }
@@ -1281,7 +1335,15 @@ form button:disabled {
 
 @media (max-width: 520px) {
   .line {
-    flex-direction: column;
+    flex-wrap: wrap;
+  }
+
+  .line input {
+    flex-basis: 100%;
+  }
+
+  .line button:not(#mic) {
+    flex: 1;
   }
 
   #log li {

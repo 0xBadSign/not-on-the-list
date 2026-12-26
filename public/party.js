@@ -1,7 +1,7 @@
 // Behind the red door. Nobody gets to see this who is not on the list. Units are those of the street: the floor starts
 // at y = GROUND. Everything is placed from the middle of the room, so a phone shows the best part of it.
 
-import { BULBS, GROUND, GUS, INK, PARTY, SNOW, chance, dancer, gus, visitor } from './drawings.js';
+import { BULBS, GROUND, GUS, INK, PARTY, SNOW, chance, dancer, gus, mouthOf, visitor } from './drawings.js';
 import { layout } from './neon.js';
 
 /** Seconds from one kick of the drum to the next. The dancers in the windows move to the same one. */
@@ -151,7 +151,7 @@ function floor(p, view, beat) {
 }
 
 /** DJ Checkpoint. Whatever goes wrong, they can always go back to the last good part. */
-function dj(p, x, { now, still }) {
+function dj(p, x, { now, still, open }) {
   const bob = still ? 0 : Math.abs(Math.sin(now * 6.4)) * 4;
   p.oval(x, GROUND + 8, 62, 7, 'rgba(0,0,0,.35)');
   p.at(x, GROUND - 44 + bob, 1, () => {
@@ -162,7 +162,8 @@ function dj(p, x, { now, still }) {
       p.oval(side * 5, -41, 5.6, 6.2, '#f4f7fb');
       p.dot(side * 4.4, -41.5, 1.9, INK);
     }
-    p.shape([[-4.6, -37.6], [4.6, -37.6], [0, -31]], '#f0a04b');
+    if (open > 0.12) p.shape([[-4, -36.5], [4, -36.5], [0, -31 + open * 5]], '#a5521f');
+    p.shape([[-4.6, -37.6], [4.6, -37.6], [0, -31 - open * 2]], '#f0a04b');
     p.arc(0, -44, 16, Math.PI, Math.PI * 2, '#d13b52', 3.4);
     p.box(-20, -48, 7, 14, '#d13b52', 3);
     p.box(13, -48, 7, 14, '#d13b52', 3);
@@ -269,7 +270,7 @@ export function party(p, view, sign, state, { now, still }) {
     dancer(p, mid + x, GROUND + 3, still ? i : now * 6.4 + i * 1.7, 'rgba(22,10,28,.82)', 0.95 + chance(i + 9) * 0.2);
   }
   ball(p, mid + PLACE.ball, 44, view.top, time);
-  dj(p, mid + PLACE.dj, time);
+  dj(p, mid + PLACE.dj, { ...time, open: mouthOf({ ...state, ...time }) });
   table(p, mid + PLACE.table, state.owner, state.letters);
   const guest = state.visitor;
   if (guest) {

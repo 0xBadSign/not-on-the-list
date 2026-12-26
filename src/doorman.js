@@ -3,7 +3,7 @@
 // The proposal comes from Claude (gus.js) or, when he has lost his voice, from heart.js. The ruling always comes
 // from the rule book. This file only carries things from one to the other and keeps the books.
 
-import { byHeart, soundsLikeDanger } from '../public/brain/heart.js';
+import { CALL_SOMEBODY, byHeart, soundsLikeDanger } from '../public/brain/heart.js';
 import { CLOSED, GIFTS, LEFT, ON_THE_LIST, PROOF, forHowLong, greeting, onSecondThought, pick } from '../public/brain/lines.js';
 import { LINES, LINE_LENGTH, decide, overruled } from '../public/brain/rulebook.js';
 import { DAY, HOUR, wallClock } from './clock.js';
@@ -83,6 +83,11 @@ export class Doorman {
     this.#tally('knocked');
     this.store.save();
     return { face, him, linesLeft: LINES, nap, nickname: guest.nickname };
+  }
+
+  isTalkingTo(id) {
+    const guest = this.guests.find(id);
+    return Boolean(guest && this.guests.openKnock(guest));
   }
 
   async say(id, words) {
@@ -273,10 +278,17 @@ export class Doorman {
     const message = ruling && ruling.verdict !== 'out' && this.#book.inbox.find((entry) => entry.id === ruling.no && entry.face === id);
     if (!message) return { him: CLOSED.gone, closed: 'gone' };
     const isFirst = !message.text;
-    if (ruling.verdict === 'in') message.text = tidy(text, 500) || message.text;
+    const letter = ruling.verdict === 'in' ? tidy(text, 500) : '';
+    message.text = letter || message.text;
     message.reply = tidy(reply, 120) || message.reply;
     message.read = false;
     this.store.save();
+    if (soundsLikeDanger(letter)) {
+      for (const entry of [message, this.#book.log.find(({ no }) => no === ruling.no)]) if (entry) entry.reason = 'trouble';
+      guest.last = 'trouble';
+      this.phone?.ring(`Somebody at your door may need help. In their words: ${letter}`);
+      return { him: CALL_SOMEBODY, help: true, left: true };
+    }
     if (ruling.verdict !== 'in') return { him: LEFT.note, left: true };
     const words = `${message.github ?? message.nickname ?? 'Somebody'}: ${message.text ?? '(nothing)'}${message.reply ? `\nAnswer them here: ${message.reply}` : ''}`;
     const rang = isFirst && message.text && (await this.phone?.ring(words));

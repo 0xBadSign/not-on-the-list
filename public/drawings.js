@@ -395,11 +395,14 @@ export function footprints(p, count, left) {
   }
 }
 
+/** How far a mouth is open, from 0 to 1. As loud as he is right now, or just up and down when there is only a bubble. */
+export const mouthOf = ({ talk, mouth = null, now, still }) => (!talk ? 0 : still ? 1 : (mouth ?? Number(Math.sin(now * 15) > -0.1)));
+
 /**
  * The man himself. The snow on him is as deep as his sleep was long.
- * @param {{asleep: number, depth: number, shake: number, talk: boolean, read: number, arm: 'rest'|'stop'|'wave', write: number, bare: number, scarves: number, now: number, still: boolean}} mood `bare` takes his sunglasses off
+ * @param {{asleep: number, depth: number, shake: number, talk: boolean, mouth?: number | null, read: number, arm: 'rest'|'stop'|'wave', write: number, bare: number, scarves: number, now: number, still: boolean}} mood `bare` takes his sunglasses off, `mouth` is how far it is open while he talks
  */
-export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
+export function gus(p, { asleep, depth, shake, talk, mouth = null, read, arm, write, bare, scarves, now, still }) {
   const jitter = still ? 0 : Math.sin(now * 46) * 2.6 * shake;
   p.oval(GUS.x, GROUND + 4, 62, 9, 'rgba(126,148,184,.45)');
   p.at(GUS.x + jitter, GROUND + 3, GUS.size, () => {
@@ -464,7 +467,8 @@ export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, sca
       p.line([[18, -122], [22, -114], [17, -108], [22, -102]], '#8fa3b8', 1.6);
       p.dot(18.4, -123, 2.4, '#5c6f85');
     }
-    if (talk && (still || Math.sin(now * 15) > -0.1)) p.oval(-3, -109, 4.4, 3, INK);
+    const open = mouthOf({ talk, mouth, now, still });
+    if (open > 0.12) p.oval(-3, -109, 3.6 + open * 0.8, 0.8 + open * 2.6, INK);
     else p.line([[-8, -109], [3, -109]], INK, 1.9);
 
     // the snow of a long night

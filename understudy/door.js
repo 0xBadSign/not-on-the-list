@@ -2,6 +2,7 @@
 // owner to pass anything on to, and no Sprite. What he has is the same rule book, the same memory for faces and the
 // lines he knows by heart. scripts/understudy.sh puts this file where public/door.js would be.
 
+import { CALL_SOMEBODY, soundsLikeDanger } from './brain/heart.js';
 import { signFor } from './neon.js';
 import { Doorman } from './src/doorman.js';
 import { GitHub, GitHubError } from './src/github.js';
@@ -76,7 +77,10 @@ export const door = {
   gift: async (what) => doorman.gift(book.face, what),
   prove: (login) => asking(() => doorman.prove(book.face, login)),
   proved: () => asking(() => doorman.proved(book.face)),
-  leave: async () => ({ him: 'Lovely letter. But that is the understudy out there, and this table is painted on. It never left your browser.', left: true }),
+  leave: async ({ text = '' }) =>
+    soundsLikeDanger(text)
+      ? { him: CALL_SOMEBODY, help: true, left: true }
+      : { him: 'Lovely letter. But that is the understudy out there, and this table is painted on. It never left your browser.', left: true },
   async forget() {
     const answer = doorman.forget(book.face);
     book.face = null;

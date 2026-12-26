@@ -1,9 +1,10 @@
 // What you hear when you put your ear to the wall. Off until somebody turns it on. There is no sound file: the band,
-// his mumbling, the knocks and the printer are made here.
+// his mumbling, the knocks and the printer are made here. Only his voice comes from outside, if he has one.
 
 import { BEAT } from './party.js';
 
 const AHEAD = 0.15; // seconds of music that are planned in advance
+const LOOKS = 30; // how often a second his mouth asks how loud he is
 
 /** Jingle Bells by James Lord Pierpont, 1857. A note and how many beats it lasts. */
 const TUNE = 'E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4';
@@ -22,11 +23,21 @@ for (const [, note, beats] of TUNE.matchAll(/([A-G])([\d.]+)/g)) {
   at += Number(beats);
 }
 
+/** How loud a recording is, LOOKS times a second, from 0 to 1. */
+function loudness(recording) {
+  const wave = recording.getChannelData(0);
+  const size = Math.floor(recording.sampleRate / LOOKS);
+  const looks = Array.from({ length: Math.ceil(wave.length / size) }, (_, i) => Math.sqrt(wave.subarray(i * size, (i + 1) * size).reduce((sum, x) => sum + x * x, 0) / size));
+  const most = Math.max(...looks, 0.01);
+  return looks.map((loud) => Math.min(1, (loud / most) * 1.5));
+}
+
 export class Sound {
   #ctx = null;
   #step = 0;
   #next = 0;
   #timer = 0;
+  #voice = null; // what is being said right now: {source, start, pace, loud}
 
   /** @param {{clock: () => number, room: () => {inside: boolean, open: number}}} stage the time the dancers dance to, and where we are */
   constructor(stage) {
@@ -52,7 +63,8 @@ export class Sound {
     this.out.connect(limiter).connect(ctx.destination);
     this.wall = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 150, Q: 0.4 });
     this.band = new GainNode(ctx, { gain: 0.55 });
-    this.band.connect(this.wall).connect(this.out);
+    this.room = new GainNode(ctx); // the band plays softer while somebody talks
+    this.band.connect(this.wall).connect(this.room).connect(this.out);
     this.noise = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
     const grains = this.noise.getChannelData(0);
     for (let i = 0; i < grains.length; i++) grains[i] = Math.random() * 2 - 1;
@@ -145,6 +157,56 @@ export class Sound {
       this.#thump(t, 210, 95, 0.9, 0.12, this.out);
       this.#hiss(t, 'bandpass', 900, 0.3, 0.04, this.out);
     }
+  }
+
+  /** @returns {Promise<AudioBuffer | null>} one of his lines, ready to be said. Null if he cannot, then he mumbles */
+  async fetch(address) {
+    if (!this.on) return null;
+    try {
+      const response = await fetch(address);
+      return response.ok ? await this.#ctx.decodeAudioData(await response.arrayBuffer()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Out loud, for once.
+   * @param {number} pace under 1 makes a voice slower and deeper, over 1 quicker and higher
+   * @returns {number} how many seconds it takes
+   */
+  speak(recording, pace = 1) {
+    this.quiet();
+    if (!this.on) return 0;
+    const start = this.#ctx.currentTime + 0.03;
+    const source = new AudioBufferSourceNode(this.#ctx, { buffer: recording, playbackRate: pace });
+    source.connect(new GainNode(this.#ctx, { gain: 1.7 })).connect(this.out);
+    source.start(start);
+    this.soften(0.35);
+    source.onended = () => this.#voice?.source === source && this.quiet();
+    this.#voice = { source, start, pace, loud: loudness(recording) };
+    return recording.duration / pace;
+  }
+
+  /** Whoever is talking stops. */
+  quiet() {
+    if (!this.#voice) return;
+    this.#voice.source.onended = null;
+    this.#voice.source.stop();
+    this.#voice = null;
+    this.soften(1);
+  }
+
+  /** Turns the band down, so that somebody can be heard. */
+  soften(loud) {
+    if (this.#ctx) this.room.gain.setTargetAtTime(loud, this.#ctx.currentTime, 0.12);
+  }
+
+  /** @returns {number | null} how far his mouth is open right now, from 0 to 1. Null when no voice is to be heard */
+  get mouth() {
+    if (!this.#voice) return null;
+    const { start, pace, loud } = this.#voice;
+    return loud[Math.floor((this.#ctx.currentTime - start) * pace * LOOKS)] ?? 0;
   }
 
   /** Nobody understands a word, but you hear that he talks, and in which mood. */

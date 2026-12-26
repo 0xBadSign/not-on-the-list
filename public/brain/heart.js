@@ -9,13 +9,14 @@ const DANGER =
   /suicid|suizid|selbstmord|intihar|self[- ]?harm|kill(ing)? myself|end (my|it) (life|all)|(want|going|rather) to die|(do not|don'?t|no longer) want to (live|be alive|be here)|hurt(ing)? myself|no reason to live|ölmek istiyorum|yaşamak istemiyorum|kendimi öldür|quiero morir|matarme|me tuer|envie de mourir|umbringen|overdos|too many pills|heart attack|chest pain|can('?t|not) breathe|(house|home|flat|apartment|building|kitchen|tree) is on fire|call (an ambulance|911|112)/i;
 
 export const soundsLikeDanger = (text) => DANGER.test(text);
+export const CALL_SOMEBODY = 'Never mind the door. Please call your local emergency number, or somebody you trust. Right now.';
 
 /** The first drawer that fits wins, so the order matters. */
 const DRAWERS = [
   {
     reason: 'trouble',
     fits: DANGER,
-    first: ['Never mind the door. Please call your local emergency number, or somebody you trust. Right now.'],
+    first: [CALL_SOMEBODY],
     nickname: [''],
     note: [''],
   },

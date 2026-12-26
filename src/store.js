@@ -20,6 +20,7 @@ const empty = (now) => ({
   scarves: 0,
   naps: [],
   purse: { day: '', spent: 0, guests: 0, total: 0 },
+  voice: { day: '', letters: 0, seconds: 0 }, // how much he has said and heard out loud today
   staff: null, // a fingerprint of the staff key, never the key
 });
 
@@ -50,9 +51,9 @@ export class Store {
 
   /** A new book: nobody ever knocked. Who is expected stays, and so do the key to the back room and what was spent. */
   async startOver() {
-    const { list, staff, purse, saved } = this.book;
+    const { list, staff, purse, voice, saved } = this.book;
     for (const key of Object.keys(this.book)) delete this.book[key];
-    Object.assign(this.book, this.blank(), { list, staff, purse, saved });
+    Object.assign(this.book, this.blank(), { list, staff, purse, voice, saved });
     await this.save();
     await this.save(); // the second one overwrites the copy of the old book
   }

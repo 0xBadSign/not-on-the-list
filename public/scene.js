@@ -173,8 +173,9 @@ export class Scene {
     ctx.drawImage(this.#backdrop, 0, 0);
     this.#look(ctx);
     const p = pencil(ctx);
-    if (state.inside) party(p, this.#view, (this.#welcome ??= neonSign("You're in", this.#view.scale * this.ratio)), state, { now, still });
-    else night(p, this.#view, this.#sign, state, { now, still });
+    const mood = { ...state, mouth: this.mouth?.() ?? null };
+    if (state.inside) party(p, this.#view, (this.#welcome ??= neonSign("You're in", this.#view.scale * this.ratio)), mood, { now, still });
+    else night(p, this.#view, this.#sign, mood, { now, still });
     if (state.flash > 0.01) {
       ctx.fillStyle = `rgba(255,232,170,${state.flash.toFixed(3)})`;
       ctx.fillRect(this.#view.left, this.#view.top, width / this.#view.scale, HEIGHT - this.#view.top);
@@ -225,11 +226,12 @@ export class Scene {
     this.#wake();
   }
 
-  /** Moves his mouth for about as long as it takes to say this. */
-  async talk(words) {
-    this.set({ talk: true });
-    await wait(Math.min(2600, 300 + words.length * 34));
-    this.set({ talk: false });
+  /** Moves his mouth for as long as it takes to say this. Whoever interrupts him speaks for himself. */
+  async talk(words, ms = Math.min(2600, 300 + words.length * 34)) {
+    const line = {};
+    this.set({ talk: line });
+    await wait(ms);
+    if (this.state.talk === line) this.set({ talk: false });
   }
 
   think(on) {

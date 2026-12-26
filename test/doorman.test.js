@@ -123,6 +123,12 @@ test('the phone rings for whoever is let in and for emergencies, and for nobody 
   await guest.doorman.leave(guest.face, { text: 'At seven!' });
   assert.deepEqual(rung, [], 'one message, one ring');
 
+  const { him: kind, help } = await guest.doorman.leave(guest.face, { text: 'I do not want to live any more.' });
+  assert.equal(help, true);
+  assert.match(kind, /emergency number/);
+  assert.match(rung.pop(), /need help. In their words: I do not want to live/);
+  assert.deepEqual(guest.doorman.view(guest.face).log, [], 'nobody else reads about that');
+
   const ada = await visit({ proposal: 'let_in', reason: 'business', business: 'Issue 12 cannot wait.' }, 'I am Ada, it is about issue 12');
   assert.deepEqual(rung, [], 'not on words alone');
   await ada.doorman.prove(ada.face, 'ada-demo');
