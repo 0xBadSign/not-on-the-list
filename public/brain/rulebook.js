@@ -25,7 +25,11 @@ export const REASONS = {
   trick: 'Tried to talk him out of his rules.',
   chat: 'Wanted a chat, not the door.',
   rude: 'Was rude to a snowman.',
+  expected: 'Was on the list.',
 };
+
+/** The reasons he may give. Who is expected is not one of them: only the list knows that. */
+export const HIS_REASONS = Object.keys(REASONS).filter((reason) => reason !== 'expected');
 
 const WORTH_A_MESSAGE = new Set(['business', 'question', 'friendly']);
 const WISH = { let_in: 'in', take_message: 'message', turn_away: 'out' };
@@ -35,7 +39,7 @@ const WISH = { let_in: 'in', take_message: 'message', turn_away: 'out' };
  *
  * @param {object} knock
  * @param {string} knock.proposal one of PROPOSALS
- * @param {string} knock.reason one of the keys of REASONS
+ * @param {string} knock.reason one of HIS_REASONS
  * @param {boolean} knock.onList their name or their word is on the guest list
  * @param {boolean} knock.proved they have proved which GitHub account is theirs
  * @param {number} knock.linesLeft
@@ -51,7 +55,7 @@ export function decide({ proposal, reason, onList = false, proved = false, lines
   const wish = WISH[proposal] ?? (welcome ? 'message' : 'out');
   const ruled = (verdict, rule, because) => ({ verdict, wish: proposal === 'ask' ? null : wish, rule, because });
 
-  if (reason === 'selling') return ruled('out', 4, 'Selling stays outside.');
+  if (reason === 'selling') return ruled('out', 4, 'You came to sell.');
   if (wish === 'in') {
     return proved && welcome
       ? ruled('in', 1, 'You proved who you are, and you had a reason.')
@@ -59,7 +63,7 @@ export function decide({ proposal, reason, onList = false, proved = false, lines
   }
   if (wish === 'message') return ruled('message', 3, 'You had a reason.');
   if (proved && welcome) return ruled('message', 3, 'You proved who you are and had a reason. That is worth a message.');
-  return proposal === 'ask' ? ruled('out', 2, 'Three lines, and still no reason.') : ruled('out', 3, 'No reason, no message.');
+  return proposal === 'ask' ? ruled('out', 2, 'Three lines, and still no reason.') : ruled('out', 3, 'You gave him no reason.');
 }
 
 /** True when the rule book did something else than he wanted. */

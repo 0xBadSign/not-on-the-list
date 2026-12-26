@@ -105,7 +105,7 @@ export class Doorman {
     // the list first: whoever is on it gets in, and their word never reaches the model
     const expected = this.list.match({ text, login: guest.github?.login });
     const answer = expected
-      ? { say: pick(ON_THE_LIST, this.random() * 1e6), by: 'the list', business: `On the guest list as ${expected.name}.`, reason: 'business' }
+      ? { say: pick(ON_THE_LIST, this.random() * 1e6), by: 'the list', business: `On the guest list as ${expected.name}.`, reason: 'expected', nickname: guest.nickname ?? 'On The List' }
       : await this.#think({ text, before: knock.lines, linesLeft, guest, nap: knock.nap });
     if (this.guests.find(id) !== guest || guest.knock !== knock) return { him: CLOSED.gone, closed: 'gone' }; // asked to be forgotten meanwhile
 

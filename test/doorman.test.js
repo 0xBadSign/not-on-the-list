@@ -77,6 +77,7 @@ test('whoever is on the list gets in, and the word never reaches Claude', async 
   const { face } = doorman.knock();
   const { receipt } = await doorman.say(face, 'Hello, Velvet   turnip!');
   assert.equal(receipt.verdict, 'in');
+  assert.equal(receipt.reason, 'expected');
   assert.equal(gus.told.length, 0);
   assert.doesNotMatch(JSON.stringify(book.inbox), new RegExp(word, 'i'));
 });

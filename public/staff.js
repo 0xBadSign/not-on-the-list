@@ -1,0 +1,118 @@
+// The back room, for the owner only. What visitors wrote is shown as plain text, whatever it looks like.
+
+import { REASONS } from './brain/rulebook.js';
+import { h } from './dom.js';
+import { bend } from './neon.js';
+
+const $ = (id) => document.getElementById(id);
+
+async function call(what, body) {
+  const response = await fetch(`/api/staff/${what}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(answer.error ?? 'Nobody answers.'), { status: response.status });
+  return answer;
+}
+
+const when = (at) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function showNote([report, ...older]) {
+  if (!report) return $('note').replaceChildren(h('p', {}, 'No note yet. He writes at eight in the morning.'));
+  return $('note').replaceChildren(
+    h('p', {}, report.note),
+    h('footer', {}, 'Gus ', h('span', {}, `${when(report.at)}, ${report.came} came`)),
+    older.length > 0 && h('details', {}, h('summary', {}, 'Older notes'), ...older.map(({ at, note }) => h('p', {}, h('span', { class: 'small' }, `${when(at)} `), note))),
+  );
+}
+
+function message({ id, at, kind, nickname, github, reason, business, lines, text, reply, read }) {
+  return h(
+    'article',
+    { class: `message ${kind} ${read ? 'read' : ''}` },
+    h('header', {}, h('b', {}, nickname ?? 'Somebody'), h('span', {}, kind === 'in' ? 'got in' : 'left a message'), h('time', { dateTime: at }, when(at))),
+    github && h('p', {}, 'Proven to be ', h('a', { href: `https://github.com/${encodeURIComponent(github)}`, target: '_blank', rel: 'noreferrer' }, `${github} on GitHub`), '.'),
+    h('p', { class: 'business' }, business || REASONS[reason]),
+    text && h('blockquote', {}, text),
+    reply && h('p', {}, 'Answer to: ', h('b', {}, reply)),
+    lines.length > 0 && h('details', {}, h('summary', {}, 'Word for word'), h('ul', {}, ...lines.map((line) => h('li', {}, line)))),
+    !read && h('button', { type: 'button', onclick: () => attempt(async () => show(await call('read', { id }))) }, 'Read it'),
+  );
+}
+
+function expected({ id, name, github, word, until, came }) {
+  const copy = h('button', { type: 'button' }, 'Copy an invitation');
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(`Knock at ${location.origin} and say: ${word}`);
+    copy.textContent = 'Copied';
+  };
+  return h(
+    'li',
+    {},
+    h('b', {}, name),
+    h('output', {}, word),
+    h('span', { class: 'small' }, [github && `or proves to be ${github}`, `until ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`, came ? `came ${came === 1 ? 'once' : `${came} times`}` : 'not here yet'].filter(Boolean).join(', ')),
+    h('p', { class: 'after' }, copy, h('button', { type: 'button', onclick: () => attempt(async () => show(await call('strike', { id }))) }, 'Strike out')),
+  );
+}
+
+function show({ sign, inbox, list, reports }) {
+  $('key').hidden = true;
+  $('room').hidden = false;
+  document.title = `Back room, ${sign}`;
+  const unread = inbox.filter(({ read }) => !read).length;
+  $('hello').textContent = unread ? `${unread} ${unread === 1 ? 'person is' : 'people are'} waiting for you. The others are not your problem.` : 'Nothing is waiting for you. Go back to bed.';
+  showNote(reports);
+  // who got in comes first, then what was not read yet
+  const order = ({ read, kind }) => (read ? 2 : 0) + (kind === 'in' ? 0 : 1);
+  $('inbox').replaceChildren(...(inbox.length ? inbox.toSorted((a, b) => order(a) - order(b)).map(message) : [h('p', {}, 'The table is empty. He is good at this.')]));
+  $('list').replaceChildren(...list.map(expected));
+}
+
+async function attempt(action) {
+  $('wrong').textContent = '';
+  try {
+    await action();
+  } catch (error) {
+    if (error.status !== 401) return ($('wrong').textContent = error.message);
+    $('room').hidden = true;
+    $('key').hidden = false;
+    $('hello').textContent = 'Staff only.';
+  }
+  return null;
+}
+
+async function enter(key) {
+  $('key-wrong').textContent = '';
+  try {
+    await call('in', { key });
+    $('key-text').value = '';
+    await attempt(async () => show(await call('book')));
+  } catch (error) {
+    $('key').hidden = false;
+    $('key-wrong').textContent = error.message;
+  }
+}
+
+document.querySelectorAll('[data-tubes]').forEach((heading) => bend(heading, heading.tagName === 'H1' ? 1.35 : 1.6));
+$('key').onsubmit = (event) => (event.preventDefault(), enter($('key-text').value.trim()));
+$('write').onclick = async () => {
+  $('write').disabled = true;
+  await attempt(async () => show(await call('report', {})));
+  $('write').disabled = false;
+};
+$('leave').onclick = () => attempt(async () => (await call('out', {}), location.reload()));
+$('expect').onsubmit = (event) => {
+  event.preventDefault();
+  attempt(async () => {
+    show(await call('expect', { name: $('who').value, github: $('github').value.trim().replace(/^@/, ''), word: $('own-word').value.trim(), days: $('days').value }));
+    $('expect').reset();
+  });
+};
+
+// the key comes behind the #, which browsers never send anywhere, and leaves the address bar at once
+const key = decodeURIComponent(location.hash.slice(1));
+if (key) {
+  history.replaceState(null, '', location.pathname);
+  enter(key);
+} else {
+  attempt(async () => show(await call('book')));
+}

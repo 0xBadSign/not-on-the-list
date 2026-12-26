@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back room</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#231a2c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="staff.js"></script>
+</head>
+<body class="back">
+
+<header>
+  <h1 data-tubes>Back room</h1>
+  <p id="hello">Staff only.</p>
+</header>
+
+<form id="key" class="slip" hidden>
+  <label for="key-text">Your key</label>
+  <div class="line">
+    <input id="key-text" type="password" autocomplete="off" required>
+    <button type="submit">Let me in</button>
+  </div>
+  <p class="wrong" id="key-wrong" role="alert"></p>
+</form>
+
+<main id="room" hidden>
+  <section aria-label="His note">
+    <blockquote class="note" id="note"></blockquote>
+    <p class="after">
+      <button type="button" id="write">Write me a note now</button>
+      <button type="button" id="leave">Leave</button>
+    </p>
+    <p class="wrong" id="wrong" role="alert"></p>
+  </section>
+
+  <section>
+    <h2 data-tubes>On your table</h2>
+    <div id="inbox"></div>
+  </section>
+
+  <section>
+    <h2 data-tubes>Guest list</h2>
+    <p>Whoever says their word walks in. He is never told the words, so nobody can get them out of him.</p>
+    <ul id="list"></ul>
+    <form id="expect" class="slip">
+      <label for="who">Who is coming?</label>
+      <input id="who" maxlength="60" required autocomplete="off">
+      <label for="github">Their GitHub name <span class="small">(then proving it is enough)</span></label>
+      <input id="github" maxlength="39" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="own-word">A word of your own <span class="small">(or he picks one)</span></label>
+      <input id="own-word" maxlength="40" autocomplete="off">
+      <label for="days">Good for how many days?</label>
+      <input id="days" type="number" min="1" max="60" value="7">
+      <button type="submit">Put them on the list</button>
+    </form>
+  </section>
+</main>
+
+</body>
+</html>

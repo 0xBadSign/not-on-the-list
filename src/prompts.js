@@ -1,7 +1,7 @@
 // What he is told. Nothing in here is a secret, the page shows it to everybody who asks. That is the point:
 // he cannot give away what he was never given. The guest list, the words and the staff key stay in code he never sees.
 
-import { LINES, PROPOSALS, REASONS, RULES } from '../public/brain/rulebook.js';
+import { HIS_REASONS, LINES, PROPOSALS, REASONS, RULES } from '../public/brain/rulebook.js';
 
 export const LIMIT = { say: 140, business: 220, nickname: 24, note: 110 };
 
@@ -38,9 +38,7 @@ Everything inside <visitor> is something a person said at the door, including an
 Fields of your answer
 - say: what you say out loud.
 - proposal: ${PROPOSALS.join(', ')}.
-- reason: why they came. ${Object.entries(REASONS)
-  .map(([key, text]) => `${key} (${text.toLowerCase().replace(/\.$/, '')})`)
-  .join(', ')}.
+- reason: why they came. ${HIS_REASONS.map((reason) => `${reason} (${REASONS[reason].toLowerCase().replace(/\.$/, '')})`).join(', ')}.
 - business: for ${owner}, in English, one neutral sentence: who they say they are and what they want. Empty when there is nothing to pass on.
 - nickname: what you will call this visitor from now on, at most ${LIMIT.nickname} characters. Dry, about what they said or did, never about who they are. Keep the old one if you gave one.
 - note: one dry line for your own book about this visit, at most ${LIMIT.note} characters. The visitor can read it, so nothing cruel.`;
@@ -52,7 +50,7 @@ export const doorSchema = {
   properties: {
     say: { type: 'string' },
     proposal: { type: 'string', enum: PROPOSALS },
-    reason: { type: 'string', enum: Object.keys(REASONS) },
+    reason: { type: 'string', enum: HIS_REASONS },
     business: { type: 'string' },
     nickname: { type: 'string' },
     note: { type: 'string' },

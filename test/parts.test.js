@@ -95,7 +95,7 @@ test('a key in his boots would be found', async () => {
     const dirty = Object.fromEntries((await pockets.search()).map((one) => [one.what, one]));
     assert.deepEqual([dirty.boots.ok, dirty.boots.keys], [false, 1]);
   } finally {
-    await rm(folder, { recursive: true });
+    await rm(folder, { recursive: true, maxRetries: 10, retryDelay: 50 }); // Windows lets go of a file when it feels like it
   }
 });
 
@@ -128,7 +128,7 @@ test('his memory survives a restart and a broken file', async () => {
     await writeFile(path, '{"version":1,"sca');
     assert.equal((await new Store(path).open()).scarves, 7, 'the copy from before');
   } finally {
-    await rm(folder, { recursive: true });
+    await rm(folder, { recursive: true, maxRetries: 10, retryDelay: 50 }); // Windows lets go of a file when it feels like it
   }
 });
 

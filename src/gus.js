@@ -3,7 +3,7 @@
 // The proposal comes from Claude, the decision does not: whatever it answers is measured and cleaned here before
 // anybody hears it, and if anything is wrong the caller falls back to what he knows by heart.
 
-import { PROPOSALS, REASONS } from '../public/brain/rulebook.js';
+import { HIS_REASONS, PROPOSALS } from '../public/brain/rulebook.js';
 import { LIMIT, TOOLS, doorMessage, doorSchema, reportSchema } from './prompts.js';
 import { spoken, tidy } from './text.js';
 
@@ -72,7 +72,7 @@ export class Gus {
     const told = doorMessage(scene);
     const { answer, looks, cost } = await this.#ask({ system: this.instructions, message: told, schema: doorSchema, maxTokens: 2000, guest: true, look });
     const say = spoken(answer.say, LIMIT.say);
-    if (!say || !PROPOSALS.includes(answer.proposal) || !Object.hasOwn(REASONS, answer.reason)) throw new GusError('said something that cannot be used');
+    if (!say || !PROPOSALS.includes(answer.proposal) || !HIS_REASONS.includes(answer.reason)) throw new GusError('said something that cannot be used');
     return {
       say,
       proposal: answer.proposal,
