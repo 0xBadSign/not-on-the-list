@@ -18,7 +18,7 @@ export const readConfig = () => ({
   model: env('MODEL', 'claude-opus-5-6'),
   dailyDollars: Number(env('DAILY_DOLLARS', 1)),
   ring: env('RING_URL') ? { url: env('RING_URL'), body: env('RING_BODY') } : null,
-  voice: env('VOICE_URL') ? { url: env('VOICE_URL'), speakers: { gus: env('VOICE', 'aura-2-saturn-en'), dj: env('DJ_VOICE', 'aura-2-atlas-en') } } : null,
+  voice: env('VOICE_URL') ? { url: env('VOICE_URL'), speakers: { gus: env('VOICE', 'flux-dennis-en'), dj: env('DJ_VOICE', 'flux-wade-en:2') } } : null,
   source: env('SOURCE'),
   standing: env('STANDING', '')
     .split('|')

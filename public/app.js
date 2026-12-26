@@ -88,8 +88,9 @@ function heSays(words, { book = false, voice = null } = {}) {
   return scene.talk(words);
 }
 
-/** Whoever listens gets words and voice together: he opens his mouth when he can say the first of them. Not after three seconds, then he mumbles. */
-const ready = async (voice) => ((await Promise.race([voice?.[0], wait(3000)])) ? voice : null);
+const TOO_LATE = 4500; // ms
+/** Whoever listens gets words and voice together: he opens his mouth when he can say the first of them. If that takes too long, he mumbles. */
+const ready = async (voice) => ((await Promise.race([voice?.[0], wait(TOO_LATE)])) ? voice : null);
 
 /** Has everything recorded that he is about to say. */
 async function voiceFor({ voice }) {

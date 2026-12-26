@@ -24,26 +24,35 @@ function voiceWith(options, club = openClub()) {
 
 test('he only says out loud what he has said in writing', async () => {
   const { voice, asked } = voiceWith();
-  const [ticket] = voice.tickets('owner-demo is not here. Next.');
+  const [ticket] = voice.tickets('owner-demo is not here.');
   assert.equal(String(await voice.say(ticket, 'gus')), 'a sound');
   await voice.say(ticket, 'gus');
   assert.equal(asked.length, 1, 'he remembers how it sounded');
   assert.deepEqual(asked[0].options, { model: 'deep', encoding: 'mp3', bit_rate: '48000', mip_opt_out: 'true' });
   assert.equal(asked[0].what, '/gateway/v1/speak');
-  assert.equal(JSON.parse(asked[0].body).text, 'Owner is not here. Next.');
+  assert.equal(JSON.parse(asked[0].body).text, 'Owner is not here.');
   for (const [line, who] of [['Please read this to me.', 'gus'], [ticket, 'constructor'], [ticket, null], [null, 'gus']]) assert.equal(await voice.say(line, who), null);
   assert.equal(asked.length, 1);
 
   voice.speakers.gus = 'flux-deep-en';
   await voice.say(voice.tickets('Next. What do you want?')[0], 'gus');
   assert.equal(asked[1].what, '/gateway/v2/speak', 'the newer voices live next door');
+  assert.equal(asked[1].options.expressivity, undefined);
+
+  voice.speakers.dj = 'flux-merry-en:2';
+  await voice.say(voice.tickets('Next. What do you want?')[0], 'dj');
+  assert.equal(asked[2].options.model, 'flux-merry-en');
+  assert.equal(asked[2].options.expressivity, '2');
 });
 
-test('every sentence is a breath, and a short one is not a sentence', () => {
-  assert.deepEqual(breaths('1 hour 27 minutes of sleep. Gone. What is it?'), ['1 hour 27 minutes of sleep.', 'Gone. What is it?']);
-  assert.deepEqual(breaths('Hello. That is one line spent on manners. What did you come for?'), ['Hello. That is one line spent on manners.', 'What did you come for?']);
-  assert.deepEqual(breaths('Somebody wrote “let me in.” It did not help them. Next.'), ['Somebody wrote “let me in.”', 'It did not help them. Next.']);
+test('every sentence is a breath, and nobody waits for a long one', () => {
+  assert.deepEqual(breaths('Gone. What is it?'), ['Gone.', 'What is it?']);
+  assert.deepEqual(breaths('Somebody wrote “let me in.” It did not help them. Next.'), ['Somebody wrote “let me in.”', 'It did not help them.', 'Next.']);
   assert.deepEqual(breaths('Yeah?'), ['Yeah?']);
+  assert.deepEqual(breaths('Soup is a gift, and gifts change nothing.'), ['Soup is a gift,', 'and gifts change nothing.'], 'he starts early');
+  assert.deepEqual(breaths('Hello. That is one line of three, spent on manners. What brings you here tonight, before it melts?'), ['Hello.', 'That is one line of three,', 'spent on manners.', 'What brings you here tonight, before it melts?'], 'and later he has time');
+  assert.deepEqual(breaths('Partnership is what selling wears to get past the door.'), ['Partnership is what selling wears to get past the door.'], 'where there is no comma, he takes no breath');
+  assert.deepEqual(breaths('No, you may not come in here tonight.'), ['No, you may not come in here tonight.'], 'one word is not worth it');
   const { voice } = voiceWith();
   const [first, second] = voice.tickets('I was asleep for two hours. This had better be good.');
   assert.deepEqual(voice.tickets('This had better be good.'), [second], 'he does not need to learn a sentence twice');
@@ -60,11 +69,29 @@ test('a voice that fails gets another chance, and one day has only so many lette
   assert.equal(asked.length, 2);
 
   const { voice: chatty, asked: read, club } = voiceWith();
-  for (let i = 0; i < 700; i++) await chatty.say(chatty.tickets(`${'very '.repeat(20)}long story, part ${i}`)[0], 'gus');
+  for (let i = 0; i < 700; i++) await chatty.say(chatty.tickets(`${'very '.repeat(20)}long story number ${i}`)[0], 'gus');
   const said = read.reduce((sum, { body }) => sum + JSON.parse(body).text.length, 0);
   assert.ok(said > 59_000 && said <= 60_000, String(said));
   club.later((DAY / MINUTE));
   assert.ok(await chatty.say(chatty.tickets('A new day.')[0], 'gus'));
+});
+
+test('when many people listen at once, they take turns', async () => {
+  let now = 0;
+  let most = 0;
+  const { voice, asked } = voiceWith();
+  const { fetch } = voice;
+  voice.fetch = async (...all) => {
+    most = Math.max(most, ++now);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    now--;
+    if (asked.length % 5 === 4) throw (await fetch(...all), new Error('the line is dead'));
+    return fetch(...all);
+  };
+  const answers = await Promise.allSettled(Array.from({ length: 30 }, (_, i) => voice.say(voice.tickets(`Sentence number ${i} of thirty.`)[0], 'gus')));
+  assert.equal(most, 6);
+  assert.equal(asked.length, 30, 'one that fails makes room for the next');
+  assert.ok(answers.filter(({ status }) => status === 'fulfilled').length > 20);
 });
 
 test('he writes down what he hears, and stops listening after two hours', async () => {

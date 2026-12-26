@@ -10,10 +10,11 @@ import { wallClock } from './clock.js';
 import { tidy } from './text.js';
 
 const KEPT = 800; // breaths that can still be heard
-const SHORT = 16; // letters. What is shorter is said in one breath with what comes next
+const FIRST = 24; // letters. A longer sentence at the beginning is cut at a comma, or everybody has to wait for him
 const LETTERS_A_DAY = 60_000; // two or three dollars
 const SECONDS_A_DAY = 7200; // half a dollar
 const PATIENCE = 12_000;
+const AT_ONCE = 6; // sentences. The connectors carry only so much at a time, and Claude has to get through as well
 
 const ENGLISH = /\b(the|you|your|that|this|what|with|have|are|and|of|for|not|there|they|to|my|it|he|on)\b/gi;
 const NOT_ENGLISH = /\b(el|los|que|una|por|para|und|der|das|nicht|ich|ist|les|je|vous|est|pas|het|een|niet|che|non|sono|bir|ve|bu|uma)\b/gi;
@@ -25,28 +26,35 @@ export function canPronounce(text) {
 }
 
 /**
- * Where he takes a breath. Reading something out takes the service a third of the time it takes to say it, and the
- * connector hands it over in one piece. So every sentence is read for itself, all of them at once, and he starts to talk
- * while the last ones are still being made.
+ * Where he takes a breath. Recording a sentence takes three quarters of the time it takes to say it, and the connector
+ * hands it over in one piece. So every sentence is recorded for itself, all of them at once, and he starts to talk while the
+ * last ones are still being made. Meanwhile there is time for about twice as much as he has already said. If a sentence
+ * is longer than that, he also takes a breath at a comma.
  */
 export function breaths(text) {
   const parts = [];
-  for (const sentence of text.split(/(?<=[.?!…]["”’]?) +/)) {
-    if (parts.length && parts.at(-1).length < SHORT) parts.push(`${parts.pop()} ${sentence}`);
-    else parts.push(sentence);
+  for (let rest of text.split(/(?<=[.?!…]["”’]?) +/)) {
+    while (rest.length > (parts.length ? 2 * parts.join(' ').length : FIRST)) {
+      const [, head, tail] = rest.match(/^(.{8,}?[,;:]) +(.{8,})$/) ?? [];
+      if (!head) break;
+      parts.push(head);
+      rest = tail;
+    }
+    parts.push(rest);
   }
-  if (parts.length > 1 && parts.at(-1).length < SHORT) parts.push(parts.splice(-2).join(' '));
   return parts;
 }
 
 export class Voice {
   #lines = new Map(); // ticket → what he said in one breath
   #sounds = new Map(); // ticket and speaker → a promise of an MP3
+  #busy = 0;
+  #queue = []; // who waits for a free microphone
 
   /**
    * @param {object} options
    * @param {string} options.url the address of the connector
-   * @param {{gus: string, dj: string}} options.speakers which voice belongs to whom
+   * @param {{gus: string, dj: string}} options.speakers which voice belongs to whom. "name:2" is a lively one, "name:-2" a calm one
    * @param {[string, string][]} options.names names that nobody could read out as they are written
    */
   constructor({ url, speakers, store, zone, names = [], fetch = globalThis.fetch, now = Date.now }) {
@@ -93,9 +101,18 @@ export class Voice {
     return this.#sounds.get(key);
   }
 
-  async #speak(text, model) {
-    const response = await this.#call(model.startsWith('flux') ? 'v2/speak' : 'v1/speak', { model, encoding: 'mp3', bit_rate: 48_000 }, 'application/json', JSON.stringify({ text }));
-    return Buffer.from(await response.arrayBuffer());
+  async #speak(text, speaker) {
+    const [model, expressivity] = speaker.split(':');
+    if (this.#busy < AT_ONCE) this.#busy++;
+    else await new Promise((resolve) => this.#queue.push(resolve));
+    try {
+      const response = await this.#call(model.startsWith('flux') ? 'v2/speak' : 'v1/speak', { model, ...(expressivity && { expressivity }), encoding: 'mp3', bit_rate: 48_000 }, 'application/json', JSON.stringify({ text }));
+      return Buffer.from(await response.arrayBuffer());
+    } finally {
+      const next = this.#queue.shift();
+      if (next) next();
+      else this.#busy--;
+    }
   }
 
   /** @returns {Promise<string>} what was said, in writing. Empty when it was only the wind */

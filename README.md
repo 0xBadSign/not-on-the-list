@@ -4,9 +4,9 @@
 
 [![Gus the snowman turns a salesperson away and prints a receipt](docs/gus.webp)](https://0xbadsign.github.io/not-on-the-list/film.mp4)
 
-**[Knock at the door](https://not-on-the-list-calde.sprites.app)** · [Watch the film](https://0xbadsign.github.io/not-on-the-list/film.mp4) (90 seconds, with sound) · [Meet the understudy](https://0xbadsign.github.io/not-on-the-list/) (no computer behind it, always up)
+**[Knock at the door](https://not-on-the-list-calde.sprites.app)** · [Watch the film](https://0xbadsign.github.io/not-on-the-list/film.mp4) (two minutes, with sound) · [Meet the understudy](https://0xbadsign.github.io/not-on-the-list/) (no computer behind it, always up)
 
-I can't say no to people. So everybody who wants something from me now has to get past Gus. You get three lines. Then he lets you in, takes a message, or you are not on the list. Every ruling comes with a receipt, and at eight in the morning he leaves me a note about the night.
+I can't say no to people. So everybody who wants something from me now has to get past Gus. You get three lines, typed or spoken, and if you turn the sound on he talks back. Then he lets you in, takes a message, or you are not on the list. Every ruling comes with a receipt, and at eight in the morning he leaves me a note about the night.
 
 Made for [Fly.io Hack-mas 2026](https://fly.io/hackmas/), because the best present is somebody who says no for you.
 
@@ -50,7 +50,7 @@ The joke is the architecture. Everything the snowman does is something the platf
 |---|---|
 | He sleeps until you knock. | The Sprite is suspended when nobody needs it, and your request wakes it. "I was out for 48 minutes" is [measured](src/naps.js), not made up. |
 | He remembers your face. | One JSON file on the Sprite's own disk, and a cookie with a random number. There is no database. |
-| He carries no keys. | Two connectors hold the keys to Claude and GitHub and add them outside of his computer. |
+| He carries no keys. | Three connectors hold the keys to Claude, GitHub and Deepgram and add them outside of his computer. |
 | He checks your story. | You say you opened issue 12? He looks, through the GitHub connector, before he answers. |
 | He cannot leave the door. | The network policy lets nothing out. The connectors still work. |
 | He writes at eight. | An automation wakes the Sprite up, he writes the note, and everybody goes back to sleep. |
@@ -75,10 +75,11 @@ The joke is the architecture. Everything the snowman does is something the platf
 - Prove anybody but GitHub users: you put a word into your public bio, and he goes and looks. For everybody else there is the guest list.
 - Know you without the cookie. In another browser you are a stranger.
 - Spend more than a dollar a day on thinking. A line costs about half a cent. When the dollar is gone he goes on with lines he knows by heart, which are simpler and only in English.
+- Talk for more than about an hour a day, or in anything but English. After that he mumbles, and you can still read him.
 - Be right every time. He is a language model in a scarf. The rules keep the door shut, but which *reason* he sees in your words is his call.
 - Replace an emergency service. He is a snowman.
 
-The visitors in the film and in the table are invented. His answers are real, picked from two takes. In the film the waiting is shorter, and one of his questions is cut out.
+The visitors in the film and in the table are invented, and so are their voices. His answers are real, picked from two takes. In the film the waiting is shorter, and one of his questions is cut out.
 
 ## Put him at your own door
 

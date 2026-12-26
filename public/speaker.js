@@ -5,8 +5,8 @@ const LOOKS = 30; // how often a second his mouth asks how loud he is
 const LATE = 3000; // ms. Words that take longer than this are left out
 const PAUSE = 0.36; // seconds between two sentences. Whatever silence the recordings bring along is cut off
 
-/** So much snow makes a voice slow and deep. A penguin is the other way round. */
-export const PACE = { gus: 0.92, dj: 1.16 };
+/** A penguin is quicker and higher than the person who lent him the voice. */
+export const PACE = { gus: 1, dj: 1.16 };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
