@@ -164,12 +164,12 @@ export class Sound {
     }
   }
 
-  /** The receipt comes out, then the stamp comes down. */
+  /** The receipt comes out, then the stamp comes down: `print` and `thud` in style.css, for the ears. */
   print() {
     if (!this.on) return;
     const start = this.#ctx.currentTime;
-    for (let i = 0; i < 17; i++) this.#hiss(start + i * 0.052, 'bandpass', i % 2 ? 2600 : 3300, 0.2, 0.034, this.out, 3);
-    this.#thump(start + 1.02, 130, 50, 1, 0.2, this.out);
-    this.#hiss(start + 1.02, 'lowpass', 1400, 0.4, 0.07, this.out);
+    for (let i = 0; i < 26; i++) this.#hiss(start + i * 0.0577, 'bandpass', i % 2 ? 2600 : 3300, 0.2, 0.034, this.out, 3);
+    this.#thump(start + 1.87, 130, 50, 1, 0.2, this.out);
+    this.#hiss(start + 1.87, 'lowpass', 1400, 0.4, 0.07, this.out);
   }
 }
