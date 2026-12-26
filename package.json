@@ -1,0 +1,19 @@
+{
+  "name": "not-on-the-list",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A snowman who works the door to you. He says no, so you don’t have to.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node src/server.js --demo",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0"
+  }
+}

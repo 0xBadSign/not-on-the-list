@@ -1,0 +1,203 @@
+// The web server: the page, the door and the staff entrance. It checks who is calling and how often, nothing more.
+
+import { readFile, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DAY, HOUR } from './clock.js';
+
+const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+const HEADERS = {
+  'content-security-policy':
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
+/** At most `limit` times per `span` for each key. */
+export class Patience {
+  #seen = new Map();
+
+  constructor(limit, span = HOUR) {
+    Object.assign(this, { limit, span });
+  }
+
+  allows(key, now = Date.now()) {
+    const times = (this.#seen.get(key) ?? []).filter((at) => now - at < this.span);
+    if (times.length >= this.limit) return false;
+    this.#seen.set(key, [...times, now]);
+    if (this.#seen.size > 5000) this.#seen.delete(this.#seen.keys().next().value);
+    return true;
+  }
+}
+
+class WebError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Where a call comes from. Behind Fly's proxy the last forwarded address is the one the proxy saw itself. */
+const addressOf = ({ headers, socket }) => headers['fly-client-ip'] ?? headers['x-forwarded-for']?.split(',').at(-1).trim() ?? socket.remoteAddress;
+
+const cookiesOf = ({ headers }) =>
+  Object.fromEntries(
+    (headers.cookie ?? '')
+      .split(';')
+      .map((part) => part.trim().split('='))
+      .filter(([name, value]) => name && value),
+  );
+
+async function readBody(request, limit = 4096) {
+  const site = request.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin' && site !== 'none') throw new WebError(403, 'Use the front door.');
+  if (!request.headers['content-type']?.startsWith('application/json')) throw new WebError(415, 'Say it in JSON.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) throw new WebError(413, 'Too long. He has a short attention span.');
+    chunks.push(chunk);
+  }
+  try {
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (typeof body === 'object' && body !== null) return body;
+  } catch {
+    // answered below, like everything else that is not an object
+  }
+  throw new WebError(400, 'He did not understand a word.');
+}
+
+export function createWeb({ house, doorman, pockets, staff, list, morning, naps, store, instructions, demo = false }) {
+  const patience = {
+    knock: new Patience(30),
+    say: new Patience(90),
+    prove: new Patience(10),
+    proved: new Patience(20),
+    pockets: new Patience(12),
+    key: new Patience(10),
+  };
+  let lastSearch = { at: 0, result: null };
+
+  const send = (response, status, body, headers = {}) => {
+    response.writeHead(status, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
+    response.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  };
+
+  const cookie = (request, name, value, seconds, site = 'Lax') =>
+    `${name}=${value}; Path=/; HttpOnly; SameSite=${site}; Max-Age=${seconds}${request.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
+
+  const slowDown = (what, request) => {
+    if (!patience[what].allows(addressOf(request))) throw new WebError(429, 'Slow down. He is made of snow.');
+  };
+
+  /** Everybody may come in here. `face` is the cookie, `body` what was sent. */
+  const visitors = {
+    'GET /api/door': ({ face }) => ({ ...doorman.view(face), sign: house.sign, owner: house.owner, demo }),
+    'GET /api/instructions': () => ({ text: instructions }),
+    'POST /api/knock': ({ face, request }) => {
+      slowDown('knock', request);
+      const { face: id, ...answer } = doorman.knock(face);
+      return [answer, { 'set-cookie': cookie(request, 'face', id, (30 * DAY) / 1000) }];
+    },
+    'POST /api/say': ({ face, body, request }) => {
+      slowDown('say', request);
+      return doorman.say(face, body.text);
+    },
+    'POST /api/gift': ({ face, body }) => doorman.gift(face, body.what),
+    'POST /api/prove': ({ face, body, request }) => {
+      slowDown('prove', request);
+      return doorman.prove(face, body.login);
+    },
+    'POST /api/proved': ({ face, request }) => {
+      slowDown('proved', request);
+      return doorman.proved(face);
+    },
+    'POST /api/leave': ({ face, body }) => doorman.leave(face, body),
+    'POST /api/forget': ({ face, request }) => [doorman.forget(face), { 'set-cookie': cookie(request, 'face', '', 0) }],
+    'POST /api/pockets': async ({ request }) => {
+      if (Date.now() - lastSearch.at > 15_000) {
+        slowDown('pockets', request);
+        lastSearch = { at: Date.now(), result: pockets.search() };
+      }
+      return { at: new Date(lastSearch.at).toISOString(), found: await lastSearch.result };
+    },
+    'POST /api/staff/in': ({ body, request }) => {
+      slowDown('key', request);
+      const session = staff.enter(body.key);
+      if (!session) throw new WebError(403, 'Wrong key.');
+      return [{ ok: true }, { 'set-cookie': cookie(request, 'staff', session, (30 * DAY) / 1000, 'Strict') }];
+    },
+  };
+
+  const book = () => ({
+    owner: house.owner,
+    sign: house.sign,
+    inbox: store.book.inbox.slice(-100).reverse().map(({ face, ...message }) => message),
+    list: list.view(),
+    reports: store.book.reports.slice(-7).reverse(),
+  });
+  /** Only for the owner. */
+  const employees = {
+    'GET /api/staff/book': book,
+    'POST /api/staff/expect': ({ body }) => {
+      if (typeof body.name !== 'string' || !body.name.trim()) throw new WebError(400, 'Who is coming?');
+      list.add({ name: body.name, github: body.github || null, word: body.word || null, days: Number(body.days) || 7 });
+      return book();
+    },
+    'POST /api/staff/strike': ({ body }) => (list.strike(body.id), book()),
+    'POST /api/staff/read': ({ body }) => {
+      const message = store.book.inbox.find(({ id }) => id === body.id);
+      if (message) message.read = true;
+      store.save();
+      return book();
+    },
+    'POST /api/staff/report': async () => (await morning.write(), book()),
+    'POST /api/staff/out': ({ session, request }) => (staff.leave(session), [{ ok: true }, { 'set-cookie': cookie(request, 'staff', '', 0, 'Strict') }]),
+  };
+
+  async function serveFile(request, response, path) {
+    const page = { '/': 'index.html', '/staff': 'staff.html' }[path] ?? path;
+    const file = normalize(join(PUBLIC, page));
+    const type = TYPES[extname(file)];
+    const info = file.startsWith(PUBLIC + sep) && type ? await stat(file).catch(() => null) : null;
+    if (!info?.isFile()) return send(response, 404, 'Nobody lives here.', { 'content-type': 'text/plain; charset=utf-8' });
+    const etag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
+    const headers = { 'content-type': type, 'cache-control': 'no-cache', etag };
+    if (request.headers['if-none-match'] === etag) return send(response, 304, '', headers);
+    return send(response, 200, request.method === 'HEAD' ? '' : await readFile(file), headers);
+  }
+
+  const web = createServer(async (request, response) => {
+    try {
+      naps.tick(); // this may be the call that woke him
+      const { pathname } = new URL(request.url, 'http://door');
+      const route = `${request.method} ${pathname}`;
+      const { face, staff: session } = cookiesOf(request);
+      const forStaff = Object.hasOwn(employees, route);
+      if (!forStaff && !Object.hasOwn(visitors, route)) {
+        if (request.method === 'GET' || request.method === 'HEAD') return await serveFile(request, response, decodeURIComponent(pathname));
+        throw new WebError(405, 'Not through this door.');
+      }
+      if (forStaff && !staff.knows(session)) throw new WebError(401, 'Staff only.');
+      const body = request.method === 'POST' ? await readBody(request) : null;
+      const answer = await (forStaff ? employees : visitors)[route]({ request, face, session, body });
+      return Array.isArray(answer) ? send(response, 200, ...answer) : send(response, 200, answer);
+    } catch (error) {
+      const status = error instanceof URIError ? 400 : (error.status ?? 500);
+      if (!(error instanceof WebError) && status >= 500) console.error(error);
+      return send(response, status, { error: error instanceof WebError ? error.message : 'Something cracked. It was not him.' });
+    }
+  });
+  // a visitor who stands in the open door keeps him awake, and that costs money
+  Object.assign(web, { headersTimeout: 10_000, requestTimeout: 15_000, keepAliveTimeout: 5_000 });
+  return web;
+}
