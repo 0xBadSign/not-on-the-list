@@ -6,7 +6,7 @@
 
 **[Knock at the door](https://not-on-the-list-calde.sprites.app)** · [Watch the film](https://0xbadsign.github.io/not-on-the-list/film.mp4) (two minutes, with sound) · [Meet the understudy](https://0xbadsign.github.io/not-on-the-list/) (no computer behind it, always up)
 
-I can't say no to people. So everybody who wants something from me now has to get past Gus. You get three lines, typed or spoken, and if you turn the sound on he talks back. Then he lets you in, takes a message, or you are not on the list. Every ruling comes with a receipt, and at eight in the morning he leaves me a note about the night.
+I can't say no to people. So everybody who wants something from me now has to get past Gus. You get three lines, typed or spoken, and he answers out loud unless you knock quietly. Then he lets you in, takes a message, or you are not on the list. Every ruling comes with a receipt, and at eight in the morning he leaves me a note about the night.
 
 Made for [Fly.io Hack-mas 2026](https://fly.io/hackmas/), because the best present is somebody who says no for you.
 
