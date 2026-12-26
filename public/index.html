@@ -35,6 +35,8 @@
 </header>
 
 <main>
+  <p id="understudy" hidden>Gus is off tonight. This is his understudy: same door, same rules, but he only knows his lines by heart, and nothing you say leaves your browser. His guest list has one word on it, <b>hot cocoa</b>. He is not supposed to tell you. The real Gus thinks for himself, over at <a data-original></a>.</p>
+
   <section id="doorstep" aria-label="At the door">
     <div class="talk">
       <p id="status" class="status">…</p>
@@ -72,7 +74,7 @@
       <h3>Never mind the door.</h3>
       <p>If you or somebody near you is in danger, please call your local emergency number now.</p>
       <p><a href="https://findahelpline.com/" target="_blank" rel="noreferrer">findahelpline.com</a> knows the free and confidential help lines in your country. You can call or write to them, also at night.</p>
-      <p class="small">Gus is a computer program. What you said was passed on to <b data-owner>the owner</b>, but they may be asleep. Please do not wait for them.</p>
+      <p class="small">Gus is a computer program. <span data-real>What you said was passed on to <b data-owner>the owner</b>, but they may be asleep. Please do not wait for them.</span><span data-understudy>Nobody else can read what you wrote here.</span></p>
     </div>
 
     <div id="receipt" aria-live="polite"></div>
@@ -128,8 +130,9 @@
     <div>
       <h2 data-tubes>Search his pockets</h2>
       <p>Say you talk him into anything. Then what? He has no keys on him, he has never seen the guest list, and he cannot leave the door. Do not take my word for it. Search him. It happens live, on the computer he lives in.</p>
-      <button type="button" id="search" class="big">Pat him down</button>
-      <details id="told">
+      <button type="button" id="search" class="big" data-real>Pat him down</button>
+      <p data-understudy>That needs the real one. Search him at <a data-original></a>.</p>
+      <details id="told" data-real>
         <summary>Read everything he was told</summary>
         <pre id="instructions">…</pre>
       </details>

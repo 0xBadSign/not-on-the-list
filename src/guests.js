@@ -1,8 +1,8 @@
 // Faces. He recognises a visitor by a random number in a cookie, by nothing else: no address, no fingerprint.
 // A face he has not seen for a month melts out of his memory, and everybody can ask to be forgotten at once.
 
-import { randomBytes } from 'node:crypto';
 import { DAY } from './clock.js';
+import { hex } from './dice.js';
 
 const REMEMBERS = 30 * DAY;
 const MOST = 3000;
@@ -29,7 +29,7 @@ export class Guests {
     const known = this.find(id);
     if (known) return [id, known];
     this.#sweep();
-    const face = randomBytes(16).toString('hex');
+    const face = hex(16);
     const at = new Date(this.now()).toISOString();
     this.#faces[face] = { since: at, seen: at, knocks: 0, nickname: null, note: null, last: null, github: null, proof: null, knock: null };
     return [face, this.#faces[face]];

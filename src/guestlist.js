@@ -1,8 +1,8 @@
 // The guest list. Only the owner writes on it and only this file reads it. He is never told what is on it,
 // so there is no way to talk it out of him.
 
-import { randomInt } from 'node:crypto';
 import { DAY } from './clock.js';
+import { oneOf, roll } from './dice.js';
 import { tidy } from './text.js';
 
 const FIRST = 'AMBER BRAVE CEDAR COPPER DUSTY FROSTY GOLDEN HAZEL IVORY JOLLY LAZY LUCKY MAPLE MERRY MIDNIGHT MOSSY NUTTY PEPPER PLAID QUIET RUSTY SALTY SILVER SLEEPY SNUG SPICY SUGAR VELVET WINTRY WOOLLY'.split(' ');
@@ -10,7 +10,7 @@ const SECOND = 'ACORN BADGER BISCUIT BUTTON CANDLE CHIMNEY COMET CRICKET DUMPLIN
 
 const plain = (text) => ` ${String(text).toUpperCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 
-export const newWord = () => `${FIRST[randomInt(FIRST.length)]} ${SECOND[randomInt(SECOND.length)]} ${randomInt(10, 100)}`;
+export const newWord = () => `${oneOf(FIRST)} ${oneOf(SECOND)} ${10 + roll(90)}`;
 
 export class GuestList {
   constructor(store, { now = Date.now } = {}) {
@@ -29,7 +29,7 @@ export class GuestList {
   add({ name, github = null, word = null, days = 7 }) {
     const own = word && plain(word).trim();
     const entry = {
-      id: randomInt(2 ** 40).toString(36),
+      id: roll(2 ** 40).toString(36),
       name: tidy(name, 60),
       github: github?.toLowerCase() ?? null,
       word: own && own.length >= 6 ? own : newWord(),

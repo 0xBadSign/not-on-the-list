@@ -236,7 +236,7 @@ function print(receipt) {
 /** What one can still do after the ruling. */
 function offer({ verdict, wish }) {
   $('after').hidden = $('keep').hidden = false;
-  $('leave').hidden = verdict === 'out';
+  $('leave').hidden = verdict === 'out' || (club.understudy && verdict !== 'in'); // he has nobody to give it to
   if (verdict !== 'out') {
     const inside = verdict === 'in';
     $('leave').reset();
@@ -298,7 +298,7 @@ async function checkWord() {
 const clock = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 function showClub() {
-  const { owner, tally, log, bill, nap, scarves, rings, source, demo } = club;
+  const { owner, tally, log, bill, nap, scarves, rings, source, understudy, demo } = club;
   for (const name of document.querySelectorAll('[data-owner]')) name.textContent = owner;
   document.querySelector('[data-owner-link]').href = `https://github.com/${owner}`;
   scene.set({ name: club.sign, owner, scarves, footprints: tally.today.out });
@@ -316,6 +316,9 @@ function showClub() {
   );
   $('bill').textContent = `${tally.ever.knocked} visitors so far. He slept through ${Math.round(nap.share * 100)}% of the last day, and all his thinking has cost $${bill.total.toFixed(2)}.`;
   $('demo').hidden = !demo;
+  document.body.classList.toggle('understudy', Boolean(understudy));
+  $('understudy').hidden = !understudy;
+  if (understudy) for (const link of document.querySelectorAll('[data-original]')) Object.assign(link, { href: understudy, textContent: new URL(understudy).host });
   $('rings').hidden = !rings;
   $('source').hidden = !source;
   if (source) $('source').href = source;

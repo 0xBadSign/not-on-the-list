@@ -261,6 +261,25 @@ h2 .tube {
   color: var(--pink);
 }
 
+/* The page tells the two of them apart: the real one, and the understudy who works without a computer. */
+[data-understudy],
+.understudy [data-real] {
+  display: none;
+}
+
+.understudy [data-understudy] {
+  display: revert;
+}
+
+#understudy {
+  max-width: 1060px;
+  margin: 22px auto 0;
+  padding: 13px 20px 14px;
+  border-radius: 13px;
+  background: #fff3c9;
+  font-size: 16px;
+}
+
 /* ---- at the door ---- */
 
 main > section {
@@ -1200,6 +1219,10 @@ form button:disabled {
 
   .title h1 {
     max-width: none;
+  }
+
+  #understudy {
+    padding-inline: 22px;
   }
 
   .title p {

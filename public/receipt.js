@@ -70,7 +70,13 @@ function bars(no) {
 
 const table = (rows) => h('dl', {}, ...rows.map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
 
-export function printReceipt(receipt, { sign }) {
+const KEEPS = {
+  out: 'Your words are gone. He keeps your face and this name for 30 days.',
+  heard: 'What you said goes to the owner. He keeps your face and this name for 30 days.',
+  understudy: 'This is the understudy. Nothing you said left your browser.',
+};
+
+export function printReceipt(receipt, { sign, understudy }) {
   const { no, verdict, rule, because, note, looks, told } = receipt;
   return h(
     'article',
@@ -83,7 +89,7 @@ export function printReceipt(receipt, { sign }) {
     table(costs(receipt)),
     note && h('p', { class: 'note-to-self' }, 'His note about you: ', h('q', {}, note)),
     told && h('details', {}, h('summary', {}, 'What he was told'), h('pre', {}, told)),
-    h('p', { class: 'keeps' }, verdict === 'out' ? 'Your words are gone. He keeps your face and this name for 30 days.' : 'What you said goes to the owner. He keeps your face and this name for 30 days.'),
+    h('p', { class: 'keeps' }, KEEPS[understudy ? 'understudy' : verdict === 'out' ? 'out' : 'heard']),
     bars(no),
   );
 }

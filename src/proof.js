@@ -1,14 +1,14 @@
 // How somebody proves which GitHub account is theirs, without a password and without signing in anywhere:
 // they put a word in their public profile, and he goes and looks.
 
-import { randomInt } from 'node:crypto';
+import { oneOf } from './dice.js';
 import { isLogin } from './github.js';
 
 const WORDS = ['CARROT', 'ICICLE', 'MITTEN', 'COCOA', 'PINECONE', 'SLEIGH', 'LANTERN', 'GINGERBREAD', 'SNOWBALL', 'TINSEL'];
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // without the ones people mix up
 const FRESH = 60 * 60_000;
 
-const newWord = () => `${WORDS[randomInt(WORDS.length)]}-${Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`;
+const newWord = () => `${oneOf(WORDS)}-${Array.from({ length: 5 }, () => oneOf(LETTERS)).join('')}`;
 
 export class Proof {
   constructor({ github, store, now = Date.now }) {
