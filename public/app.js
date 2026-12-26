@@ -5,6 +5,7 @@ import { LINES, REASONS, RULES } from './brain/rulebook.js';
 import { h } from './dom.js';
 import { NoAnswer, door } from './door.js';
 import { bend } from './neon.js';
+import { postcard } from './postcard.js';
 import { printReceipt } from './receipt.js';
 import { Scene } from './scene.js';
 
@@ -18,6 +19,7 @@ let club = null; // what the server told us last
 let coat = readCoat();
 let inConversation = false;
 let lastMove = performance.now();
+let evening = null; // the last exchange and its receipt, for the picture
 
 /** So that you look the same when you come back. Only a number for the drawing, he never hears about it. */
 function readCoat(fresh = false) {
@@ -145,7 +147,7 @@ async function say(words) {
   hush('him');
   youSay(text);
   scene.think(true);
-  const slow = setTimeout(() => show('him', '…'), 1300);
+  const slow = setTimeout(() => (hush('you'), show('him', '…')), 1600);
   let answer;
   try {
     [answer] = await Promise.all([door.say(text), wait(900)]);
@@ -162,6 +164,7 @@ async function say(words) {
   if (answer.linesLeft !== undefined) showLines(answer.linesLeft);
   if (answer.closed) return closed();
   if (!answer.receipt) return openMouth(true);
+  evening = { you: text, him: answer.him };
   await spoken;
   if (answer.then) {
     await wait(500);
@@ -198,6 +201,7 @@ async function rule(receipt) {
 }
 
 function print(receipt) {
+  evening = { ...evening, receipt };
   const paper = printReceipt(receipt, club);
   $('receipt').replaceChildren(h('div', { class: 'roll' }, paper));
 }
@@ -214,6 +218,16 @@ function offer({ verdict, wish }) {
     $('leave').querySelector('button').textContent = inside ? 'Put it on their table' : 'Add it to the note';
   }
   if (verdict === 'message' && wish === 'in') openProof('He wanted to let you in, but words are not enough. Prove who you are and the door opens. What is your GitHub name?');
+}
+
+/** On a phone this opens the usual menu for sharing, on a computer it saves a file. */
+async function keepPicture() {
+  const picture = await postcard({ ...evening, sign: club.sign, scarves: club.scarves, seed: coat, address: location.host });
+  const file = new File([picture], `gus-${String(evening.receipt.no).padStart(4, '0')}.png`, { type: 'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+  const address = URL.createObjectURL(file);
+  h('a', { href: address, download: file.name }).click();
+  setTimeout(() => URL.revokeObjectURL(address), 10_000);
 }
 
 // ---- proving who you are ----
@@ -377,6 +391,7 @@ $('forget').onclick = () =>
     $('said').replaceChildren();
     await heSays(him);
   });
+$('keep').onclick = () => only(keepPicture);
 $('search').onclick = () => only(search);
 $('told').ontoggle = async () => {
   if ($('told').open && $('instructions').textContent === '…') $('instructions').textContent = (await door.instructions()).text;

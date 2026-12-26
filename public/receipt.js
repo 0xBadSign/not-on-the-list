@@ -7,7 +7,42 @@ import { layout } from './neon.js';
 
 export const STAMPS = { in: 'Let in', message: 'Noted', out: 'Not on the list' };
 const WANTED = { in: 'let you in', message: 'take a message', out: 'send you away' };
-const BRAINS = { 'claude-opus-5-6': 'Claude Opus 5.6', 'claude-sonnet-5-6': 'Claude Sonnet 5.6', 'claude-haiku-5-5': 'Claude Haiku 5.5', 'by heart': 'nobody, he knew it by heart', 'the list': 'nobody, you were on the list' };
+const BRAINS = {
+  'claude-opus-5-6': 'Claude Opus 5.6',
+  'claude-sonnet-5-6': 'Claude Sonnet 5.6',
+  'claude-haiku-5-5': 'Claude Haiku 5.5',
+  'by heart': 'nobody, he knew it by heart',
+  'the list': 'nobody, you were on the list',
+};
+
+export function numberAndDate({ no, at }) {
+  const when = new Date(at);
+  const [day, time] = [when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })];
+  return `No. ${String(no).padStart(4, '0')} · ${day}, ${time}`;
+}
+
+/** What is on it, in groups of [name, value]. The page and the picture (postcard.js) print the same. */
+export function entries({ verdict, wish, reason, nickname, nap, said, by, proved }) {
+  const filled = (rows) => rows.filter(([, value]) => value);
+  return [
+    filled([
+      ['He calls you', nickname],
+      ['Proven to be', proved && `${proved} on GitHub`],
+      ['You woke him after', nap >= 60_000 && forHowLong(nap)],
+      ['Lines you needed', `${said} of 3`],
+      ['Why you came', REASONS[reason]?.replace(/\.$/, '')],
+    ]),
+    [
+      ['He wanted to', wish ? WANTED[wish] : by === 'the list' ? 'ask you things' : 'make up his mind'],
+      ['The rules said', WANTED[verdict]],
+    ],
+  ];
+}
+
+export const costs = ({ by, cost }) => [
+  ['Thought by', BRAINS[by] ?? by],
+  ['That cost', cost ? `$${cost.toFixed(4)}` : 'nothing'],
+];
 
 function stamp(verdict) {
   const words = STAMPS[verdict];
@@ -20,7 +55,7 @@ function stamp(verdict) {
   );
 }
 
-/** Not a real code. The pattern is the number of the receipt, over and over. */
+/** Not a real code. The pattern is made from the number of the receipt. */
 function bars(no) {
   const lines = [];
   let seed = no * 7919 + 17;
@@ -33,27 +68,19 @@ function bars(no) {
   return svg('svg', { viewBox: '0 0 200 26', class: 'bars', 'aria-hidden': 'true', preserveAspectRatio: 'none' }, ...lines);
 }
 
+const table = (rows) => h('dl', {}, ...rows.map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
+
 export function printReceipt(receipt, { sign }) {
-  const { no, at, verdict, wish, rule, because, reason, nickname, note, nap, said, looks, by, cost, proved, told } = receipt;
-  const row = (name, value) => value && h('div', {}, h('dt', {}, name), h('dd', {}, value));
-  const rows = (...list) => h('dl', {}, ...list.filter(Boolean));
-  const when = new Date(at);
+  const { no, verdict, rule, because, note, looks, told } = receipt;
   return h(
     'article',
     { class: 'receipt', 'aria-label': `Receipt number ${no}` },
-    h('header', {}, h('strong', {}, sign), h('span', {}, 'Door receipt'), h('span', {}, `No. ${String(no).padStart(4, '0')} · ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`)),
+    h('header', {}, h('strong', {}, sign), h('span', {}, 'Door receipt'), h('span', {}, numberAndDate(receipt))),
     stamp(verdict),
-    rows(
-      row('He calls you', nickname),
-      row('Proven to be', proved && `${proved} on GitHub`),
-      row('You woke him after', nap >= 60_000 && forHowLong(nap)),
-      row('Lines you needed', `${said} of 3`),
-      row('Why you came', REASONS[reason]?.replace(/\.$/, '')),
-    ),
-    rows(row('He wanted to', wish ? WANTED[wish] : by === 'the list' ? 'ask you things' : 'make up his mind'), row('The rules said', WANTED[verdict])),
+    ...entries(receipt).map(table),
     h('p', { class: overruled(receipt) ? 'ruling overruled' : 'ruling' }, h('b', {}, `Rule ${rule}. `), RULES[rule - 1], h('br'), h('i', {}, because)),
     looks.length > 0 && h('div', { class: 'looks' }, h('b', {}, 'He looked it up on GitHub'), h('ul', {}, ...looks.map((look) => h('li', {}, look)))),
-    rows(row('Thought by', BRAINS[by] ?? by), row('That cost', cost ? `$${cost.toFixed(4)}` : 'nothing')),
+    table(costs(receipt)),
     note && h('p', { class: 'note-to-self' }, 'His note about you: ', h('q', {}, note)),
     told && h('details', {}, h('summary', {}, 'What he was told'), h('pre', {}, told)),
     h('p', { class: 'keeps' }, verdict === 'out' ? 'Your words are gone. He keeps your face and this name for 30 days.' : 'What you said goes to the owner. He keeps your face and this name for 30 days.'),

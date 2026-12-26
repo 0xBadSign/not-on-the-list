@@ -199,7 +199,7 @@ function club(p) {
 }
 
 /** The windows of the club: somebody has a good time in there. */
-export function windows(p, now, still) {
+function windows(p, now, still) {
   const { ctx } = p;
   for (const [i, x] of [640, 720].entries()) {
     p.box(x - 5, 196, 66, 74, '#2a1f33', 4);
@@ -227,7 +227,7 @@ function dancer(p, x, foot, beat, color, size = 1) {
   });
 }
 
-export function fairyLights(p, now, still) {
+function fairyLights(p, now, still) {
   const from = WALL.x + 6;
   const step = 38;
   const { ctx } = p;
@@ -307,12 +307,12 @@ export function neonSign(name, resolution) {
 }
 
 /** One letter has a loose contact. Every few seconds it gives up for a moment. */
-export const flickers = (now) => {
+const flickers = (now) => {
   const t = now % 8.5;
   return t < 0.07 || (t > 0.16 && t < 0.22) || (t > 0.4 && t < 2.1) || (t > 2.2 && t < 2.26);
 };
 
-export function door(p, { open, now, still, peek }) {
+function door(p, { open, now, still, peek }) {
   const { x, y, w, h } = DOOR;
   const { ctx } = p;
   const beat = still ? 0 : now * 6.4;
@@ -351,7 +351,7 @@ export function door(p, { open, now, still, peek }) {
 }
 
 /** Warm light that falls out of the open door, and pink light from the sign. */
-export function lightOnSnow(p, { open, dark }) {
+function lightOnSnow(p, { open, dark }) {
   const { ctx } = p;
   p.glow(SIGN.x, GROUND + 26, 190, `rgba(255,122,181,${dark ? 0.2 : 0.26})`, 0.24);
   if (open < 0.02) return;
@@ -363,7 +363,7 @@ export function lightOnSnow(p, { open, dark }) {
 }
 
 /** The rope between the two posts. He takes it off for you if he has to. */
-export function rope(p, open) {
+function rope(p, open) {
   const [a, b] = POSTS;
   for (const x of POSTS) {
     p.oval(x, GROUND + 7, 9, 3.4, '#b98d2c');
@@ -399,7 +399,7 @@ export function footprints(p, count, left) {
  * The man himself. The snow on him is as deep as his sleep was long.
  * @param {{asleep: number, depth: number, shake: number, talk: boolean, read: number, arm: 'rest'|'stop'|'wave', write: number, bare: number, scarves: number, now: number, still: boolean}} mood `bare` takes his sunglasses off
  */
-export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
+function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, scarves, now, still }) {
   const jitter = still ? 0 : Math.sin(now * 46) * 2.6 * shake;
   p.oval(GUS.x, GROUND + 4, 62, 9, 'rgba(126,148,184,.45)');
   p.at(GUS.x + jitter, GROUND + 3, GUS.size, () => {
@@ -484,7 +484,7 @@ export function gus(p, { asleep, depth, shake, talk, read, arm, write, bare, sca
   });
 }
 
-export function snoring(p, now, still) {
+function snoring(p, now, still) {
   const { ctx } = p;
   const z = new Path2D('M0 0H5.6L0 8H5.6');
   for (let i = 0; i < 3; i++) {
@@ -507,7 +507,7 @@ const HATS = ['#d8543f', '#f0c75e', '#ff9dc6', '#7fd0c4', '#e6eef6', '#f08a4b'];
 const HAIR = ['#2b2130', '#5b3a22', '#c9752e', '#e3c06a', '#b9b3c4'];
 
 /** Whoever is at the door. `prop` shows what they turned out to be, once he has seen through them. */
-export function visitor(p, { x, dir, step, knocking, seed, prop, propped, alpha = 1, now, still }) {
+function visitor(p, { x, dir, step, knocking, seed, prop, propped, alpha = 1, now, still }) {
   const coat = prop === 'trick' ? '#33333d' : COATS[Math.floor(chance(seed) * COATS.length)];
   const face = FACES[Math.floor(chance(seed + 1) * FACES.length)];
   const pick = (list, n) => list[Math.floor(chance(seed + n) * list.length)];
@@ -621,7 +621,7 @@ const PROPS = {
   },
 };
 
-export function snowfall(p, { left, right, top, now, still }) {
+function snowfall(p, { left, right, top, now, still }) {
   const width = right - left;
   const tall = GROUND + 78 - top;
   const flakes = Math.min(150, Math.round(width / 8));
@@ -636,4 +636,35 @@ export function snowfall(p, { left, right, top, now, still }) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
   }
   ctx.fill();
+}
+
+/** The guest between the open door and the party: only what the door does not hide. */
+function inTheDoor(p, open, draw) {
+  p.ctx.save();
+  p.ctx.beginPath();
+  p.ctx.rect(DOOR.x, DOOR.y, DOOR.w * open, DOOR.h + 6);
+  p.ctx.clip();
+  draw();
+  p.ctx.restore();
+}
+
+/** Everything in front of the backdrop, from the back to the front. `state` is described in scene.js. */
+export function night(p, view, sign, state, { now, still }) {
+  const dark = !still && flickers(now);
+  windows(p, now, still);
+  fairyLights(p, now, still);
+  if (sign) {
+    const { on, off, x, y, w, h, middle } = sign;
+    p.glow(...middle, 170, `rgba(255,122,181,${dark ? 0.2 : 0.3})`, 0.6);
+    p.ctx.drawImage(dark ? off : on, x, y, w, h);
+  }
+  lightOnSnow(p, { open: state.open, dark });
+  door(p, { open: state.open, now, still, peek: state.peek });
+  const guest = state.visitor;
+  if (guest?.inside) inTheDoor(p, state.open, () => visitor(p, { ...guest, now, still }));
+  else if (guest) visitor(p, { ...guest, now, still });
+  gus(p, { ...state, now, still });
+  rope(p, state.open);
+  if (state.asleep > 0.9) snoring(p, now, still);
+  snowfall(p, { ...view, now, still });
 }

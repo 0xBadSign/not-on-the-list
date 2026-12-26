@@ -38,6 +38,9 @@ inside "set -e; mkdir -p -m 700 $MEMORY; install -m 600 /tmp/box/env $MEMORY/env
 echo "Opening the door"
 "$FLY" sprites services register -o "$ORG" "$SPRITE" http --port 8080 --protocol http --cwd "$CLUB" \
   --env DATA=$MEMORY --description "Gus, at the door" -- node "--env-file=$MEMORY/env" src/server.js
+# registering again does not wake him up to the new version, a restart does
+"$FLY" sprites services restart -o "$ORG" --yes "$SPRITE" http
+inside "curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8080/ && ps -eo lstart,cmd | grep '[s]rc/server.js'"
 
 echo "Setting the alarm for the morning note"
 if ! "$FLY" sprites automations list -o "$ORG" "$SPRITE" 2>/dev/null | grep -q morning; then

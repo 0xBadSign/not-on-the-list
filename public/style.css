@@ -157,12 +157,12 @@ h2 .tube {
   position: absolute;
   z-index: 2;
   width: max-content;
-  max-width: min(290px, 58vw);
+  max-width: min(330px, 58vw);
   padding: 11px 16px 12px;
   border-radius: 15px;
   background: #fff;
   color: var(--ink);
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 550;
   line-height: 1.32;
   text-wrap: pretty;
@@ -1015,7 +1015,7 @@ form button:disabled {
   color: var(--out);
 }
 
-.message {
+.letter {
   margin-bottom: 16px;
   padding: 19px 22px 20px;
   border-left: 7px solid var(--message);
@@ -1024,58 +1024,58 @@ form button:disabled {
   color: var(--ink);
 }
 
-.message.in {
+.letter.in {
   border-color: var(--in);
 }
 
-.message.trouble {
+.letter.trouble {
   border-color: var(--gold);
 }
 
-.message.read {
+.letter.read {
   background: #cfc6d2;
 }
 
-.message header {
+.letter header {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
   margin-bottom: 8px;
 }
 
-.message time {
+.letter time {
   margin-left: auto;
   color: var(--soft);
   font-size: 14.5px;
 }
 
-.message p {
+.letter p {
   margin-bottom: 8px;
 }
 
-.message .business {
+.letter .business {
   font-size: 18.5px;
 }
 
-.message blockquote {
+.letter blockquote {
   margin: 10px 0 12px;
   padding: 2px 0 2px 16px;
   border-left: 2px solid #b9b4a4;
   white-space: pre-wrap;
 }
 
-.message summary {
+.letter summary {
   cursor: pointer;
   font-size: 15px;
   color: var(--soft);
 }
 
-.message ul {
+.letter ul {
   margin: 8px 0 0;
   padding-left: 20px;
 }
 
-.message button {
+.letter button {
   margin-top: 12px;
   padding: 8px 16px 9px;
   border: 0;
@@ -1116,7 +1116,7 @@ form button:disabled {
   .title {
     position: absolute;
     left: max(24px, calc(50vw - 530px));
-    top: clamp(30px, 6.5svh, 64px);
+    top: clamp(24px, 4.5svh, 52px);
     width: min(400px, 33vw);
     padding: 0;
   }

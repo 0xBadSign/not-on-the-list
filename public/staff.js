@@ -27,7 +27,7 @@ function showNote([report, ...older]) {
 function message({ id, at, kind, nickname, github, reason, business, lines, text, reply, read }) {
   return h(
     'article',
-    { class: `message ${kind} ${reason === 'trouble' ? 'trouble' : ''} ${read ? 'read' : ''}` },
+    { class: `letter ${kind} ${reason === 'trouble' ? 'trouble' : ''} ${read ? 'read' : ''}` },
     h('header', {}, h('b', {}, nickname ?? 'Somebody'), h('span', {}, kind === 'in' ? 'got in' : 'left a message'), h('time', { dateTime: at }, when(at))),
     github && h('p', {}, 'Proven to be ', h('a', { href: `https://github.com/${encodeURIComponent(github)}`, target: '_blank', rel: 'noreferrer' }, `${github} on GitHub`), '.'),
     h('p', { class: 'business' }, business || REASONS[reason]),

@@ -1,6 +1,6 @@
 // The street in front of the club. Knows what is going on, moves things there and asks drawings.js to draw them.
 
-import { DOOR, GROUND, GUS, SIGN, door, fairyLights, flickers, footprints, gus, lightOnSnow, neonSign, pencil, rope, snoring, snowfall, street, visitor, windows } from './drawings.js';
+import { DOOR, GROUND, GUS, SIGN, footprints, neonSign, night, pencil, street } from './drawings.js';
 
 const HEIGHT = 400; // the street is this many units high, whatever the screen
 const AT_THE_DOOR = 258;
@@ -77,8 +77,8 @@ export class Scene {
 
   /** Where somebody's words belong, in pixels from the corner of the stage. `wall` is where something starts that they should not cover. */
   spot(who) {
-    const { scale, left, right, top, width } = this.#view;
-    const [x, y, wall] = who === 'gus' ? [GUS.x - 6, GROUND - 176, SIGN.x - SIGN.w / 2] : [(this.state.visitor?.x ?? AT_THE_DOOR) + 4, GROUND - 122, right];
+    const { scale, left, top, width } = this.#view;
+    const [x, y, wall] = who === 'gus' ? [GUS.x - 6, GROUND - 176, SIGN.x - SIGN.w / 2] : [(this.state.visitor?.x ?? AT_THE_DOOR) + 4, GROUND - 122, GUS.x - 34];
     return { x: (x - left) * scale, y: (y - top) * scale, wall: (wall - left) * scale, width };
   }
 
@@ -154,35 +154,7 @@ export class Scene {
     ctx.drawImage(this.#backdrop, 0, 0);
     this.#look(ctx);
     const p = pencil(ctx);
-    const dark = !still && flickers(now);
-    windows(p, now, still);
-    fairyLights(p, now, still);
-    if (this.#sign) {
-      const { on, off, x, y, w, h, middle } = this.#sign;
-      p.glow(...middle, 170, `rgba(255,122,181,${dark ? 0.2 : 0.3})`, 0.6);
-      ctx.drawImage(dark ? off : on, x, y, w, h);
-    }
-    lightOnSnow(p, { open: state.open, dark });
-    const guest = state.visitor;
-    const inside = guest?.inside ?? 0;
-    // behind the door leaf while they go in, in front of everything before that
-    if (guest && inside) this.#inTheDoor(p, guest, now, still);
-    door(p, { open: state.open, now, still, peek: state.peek });
-    if (guest && inside) this.#inTheDoor(p, guest, now, still);
-    if (guest && !inside) visitor(p, { ...guest, now, still });
-    gus(p, { ...state, now, still });
-    rope(p, state.open);
-    if (state.asleep > 0.9) snoring(p, now, still);
-    snowfall(p, { ...this.#view, now, still });
-  }
-
-  #inTheDoor(p, guest, now, still) {
-    p.ctx.save();
-    p.ctx.beginPath();
-    p.ctx.rect(DOOR.x, DOOR.y, DOOR.w * this.state.open, DOOR.h + 6);
-    p.ctx.clip();
-    visitor(p, { ...guest, now, still });
-    p.ctx.restore();
+    night(p, this.#view, this.#sign, state, { now, still });
   }
 
   async #walk(guest, to, ms = Math.abs(to - guest.x) / WALK) {
