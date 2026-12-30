@@ -2,6 +2,7 @@
 
 const LONGEST = 12_000;
 const PAUSE = 1_300; // so long nobody says anything after they have said something
+const THOUGHT = 2_000; // longer after the first word or two, because that is where people stop to think
 const LOOK = 60;
 
 export const canListen = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
@@ -25,7 +26,8 @@ export async function listen(onlevel) {
   const wave = new Float32Array(ear.fftSize);
 
   let floor = Infinity; // how loud the room is when nobody talks
-  let heard = 0; // when somebody was heard last
+  let first = 0; // when somebody was heard at all
+  let heard = 0; // and when last
   const began = performance.now();
   const stop = () => recorder.state === 'recording' && recorder.stop();
   const watch = setInterval(() => {
@@ -33,9 +35,12 @@ export async function listen(onlevel) {
     const loud = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
     const now = performance.now();
     floor = Math.min(floor, Math.max(loud, 0.002));
-    if (ctx.state !== 'running' || loud > floor * 3 + 0.008) heard = now; // where nobody may measure, one stops by hand
+    if (ctx.state !== 'running' || loud > floor * 3 + 0.008) { // where nobody may measure, one stops by hand
+      heard = now;
+      first ||= now;
+    }
     onlevel(Math.min(1, Math.sqrt(loud) * 2.2));
-    if (now - began > LONGEST || (heard && now - heard > PAUSE)) stop();
+    if (now - began > LONGEST || (heard && now - heard > (heard - first < 1_000 ? THOUGHT : PAUSE))) stop();
   }, LOOK);
 
   const recording = new Promise((resolve) => {

@@ -14,23 +14,11 @@ const FIRST = 24; // letters. A longer sentence at the beginning is cut at a com
 const LETTERS_A_DAY = 60_000; // two or three dollars
 const SECONDS_A_DAY = 7200; // half a dollar
 const PATIENCE = 12_000;
+const SURE = 0.9; // people with an accent get 0.96 and more. Other languages, and mumbling, stay below 0.85
 const AT_ONCE = 6; // sentences. The connectors carry only so much at a time, and Claude has to get through as well
 
 const ENGLISH = /\b(the|you|your|that|this|what|with|have|are|and|of|for|not|there|they|to|my|it|he|on)\b/gi;
 const NOT_ENGLISH = /\b(el|los|que|una|por|para|und|der|das|nicht|ich|ist|les|je|vous|est|pas|het|een|niet|che|non|sono|bir|ve|bu|uma)\b/gi;
-
-/** What his ears can tell apart: https://developers.deepgram.com/docs/language-detection */
-const KNOWN = new Set('bg ca cs da de el en es et fi fr hi hu id it ja ko lt lv ms nl no pl pt ro ru sk sv th tr uk vi zh'.split(' '));
-
-/**
- * Two short words are not enough to guess a language from: "chocolate pudding" came out as Portuguese. So he listens for
- * English, and for whatever else the visitor's browser says they read.
- * @param {string} [accept] the Accept-Language header
- */
-export function languages(accept = '') {
-  const read = accept.toLowerCase().split(',').map((one) => one.match(/^\s*([a-z]{2})(?![a-z])/)?.[1]);
-  return [...new Set(['en', ...read])].filter((code) => KNOWN.has(code)).slice(0, 5);
-}
 
 /** His voice only knows English. In other languages he mumbles, and one can still read him. */
 export function canPronounce(text) {
@@ -128,21 +116,25 @@ export class Voice {
     }
   }
 
-  /** @returns {Promise<string>} what was said, in writing. Empty when it was only the wind */
-  async hear(recording, type, accept) {
+  /**
+   * In English only. As long as he was allowed to guess the language, an accent was enough for a mistake: "I want to play a
+   * game" came out as Turkish, in words that do not exist. In writing he still takes any language.
+   * @returns {Promise<{text: string, sure: boolean}>} what was said, in writing, and whether he would swear to it. No text
+   *   when it was only the wind
+   */
+  async hear(recording, type) {
     if (this.#today.seconds >= SECONDS_A_DAY) throw new Error('heard enough for one day');
-    const spoken = languages(accept);
-    const response = await this.#call('v1/listen', { model: 'nova-3', smart_format: true, ...(spoken.length > 1 ? { detect_language: spoken } : { language: 'en' }) }, type, recording);
+    const response = await this.#call('v1/listen', { model: 'nova-3', smart_format: true, language: 'en' }, type, recording);
     const { results, metadata } = await response.json();
     this.#today.seconds += Math.ceil(metadata?.duration ?? 12);
     this.store.save();
-    return tidy(results?.channels?.[0]?.alternatives?.[0]?.transcript ?? '', LINE_LENGTH);
+    const { transcript = '', confidence = 0 } = results?.channels?.[0]?.alternatives?.[0] ?? {};
+    return { text: tidy(transcript, LINE_LENGTH), sure: confidence >= SURE };
   }
 
   async #call(what, options, type, body) {
     // mip_opt_out: what is said at this door is not for training anybody else's models
-    const query = new URLSearchParams(Object.entries({ ...options, mip_opt_out: true }).flatMap(([name, value]) => [value].flat().map((one) => [name, one])));
-    const response = await this.fetch(`${this.url}/${what}?${query}`, {
+    const response = await this.fetch(`${this.url}/${what}?${new URLSearchParams({ ...options, mip_opt_out: true })}`, {
       method: 'POST',
       headers: { 'content-type': type },
       body,

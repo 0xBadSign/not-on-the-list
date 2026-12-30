@@ -109,7 +109,16 @@ async function listenIn(on) {
   $('listen').title = sound.on ? 'Quiet, please' : 'Listen at the door';
 }
 
-/** Talking instead of typing. What he understood is shown like everything else one says to him. */
+/**
+ * Talking instead of typing. What he understood is shown like everything else one says to him. But a line is precious, so
+ * when he is not sure, they get to see it before it counts.
+ */
+async function sayOutLoud() {
+  const { text, sure } = await hearOut();
+  if (sure) return say(text);
+  $('line').value = text;
+  throw new NoAnswer('Snow in my ears. Is this what you said? Fix it or send it.');
+}
 let ears = null;
 async function hearOut() {
   const button = $('mic');
@@ -124,9 +133,9 @@ async function hearOut() {
     line.placeholder = 'He is listening…';
     const recording = await ears.recording;
     if (!recording) throw new NoAnswer('I heard snow fall. Nothing else.');
-    const { text } = await door.hear(recording);
-    if (!text) throw new NoAnswer('I heard something. It was not words.');
-    return text;
+    const heard = await door.hear(recording);
+    if (!heard.text) throw new NoAnswer('I heard something, but no English. In writing I take any language.');
+    return heard;
   } catch (error) {
     throw error instanceof DOMException ? new NoAnswer('Your browser keeps the microphone to itself. Write it down for me.') : error;
   } finally {
@@ -469,7 +478,7 @@ $('knock').onclick = $('again').onclick = () =>
     await knock();
   });
 $('tiptoe').onclick = () => ((aloud = false), only(knock));
-$('mic').onclick = () => (ears ? ears.stop() : only(async () => say(await hearOut())));
+$('mic').onclick = () => (ears ? ears.stop() : only(sayOutLoud));
 $('speak').onsubmit = (event) => (event.preventDefault(), ears ? ears.stop() : only(() => say($('line').value)));
 for (const idea of document.querySelectorAll('.chips button')) idea.onclick = () => only(() => say(idea.textContent));
 for (const gift of document.querySelectorAll('[data-gift]')) {
