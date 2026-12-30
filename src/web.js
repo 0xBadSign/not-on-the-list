@@ -170,7 +170,7 @@ export function createWeb({ house, doorman, pockets, staff, list, morning, naps,
       if (!voice || !doorman.isTalkingTo(face)) throw new WebError(409, 'Knock first.');
       slowDown('hear', request);
       try {
-        return { text: await voice.hear(body, request.headers['content-type']) };
+        return { text: await voice.hear(body, request.headers['content-type'], request.headers['accept-language']) };
       } catch (error) {
         console.error(`deaf: ${error.message}`);
         throw new WebError(503, 'I have snow in my ears. Write it down for me.');

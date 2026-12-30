@@ -74,7 +74,7 @@ The joke is the architecture. Everything the snowman does is something the platf
 
 - Prove anybody but GitHub users: you put a word into your public bio, and he goes and looks. For everybody else there is the guest list.
 - Know you without the cookie. In another browser you are a stranger.
-- Spend more than a dollar a day on thinking. A line costs about half a cent. When the dollar is gone he goes on with lines he knows by heart, which are simpler and only in English.
+- Spend more than a dollar a day on thinking. A line costs half a cent on a busy night and up to two cents on a quiet one. When the dollar is gone he goes on with lines he knows by heart, which are simpler and only in English.
 - Talk for more than about an hour a day, or in anything but English. After that he mumbles, and you can still read him.
 - Be right every time. He is a language model in a scarf. The rules keep the door shut, but which *reason* he sees in your words is his call.
 - Replace an emergency service. He is a snowman.

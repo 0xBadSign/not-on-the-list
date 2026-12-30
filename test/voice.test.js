@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import * as lines from '../public/brain/lines.js';
 import { DAY } from '../src/clock.js';
-import { Voice, breaths, canPronounce } from '../src/voice.js';
+import { Voice, breaths, canPronounce, languages } from '../src/voice.js';
 import { createWeb } from '../src/web.js';
 import { MINUTE, openClub, puppet } from './club.js';
 
@@ -12,7 +12,7 @@ function studio({ sound = 'a sound', heard = 'Hello?', seconds = 3, status = 200
   const answer = { metadata: { duration: seconds }, results: { channels: [{ alternatives: [{ transcript: heard }] }] } };
   const fetch = async (url, { headers, body }) => {
     const { pathname, searchParams } = new URL(url);
-    asked.push({ what: pathname, options: Object.fromEntries(searchParams), type: headers['content-type'], body });
+    asked.push({ what: pathname, options: Object.fromEntries(searchParams), guesses: searchParams.getAll('detect_language'), type: headers['content-type'], body });
     return new Response(pathname.endsWith('speak') ? sound : JSON.stringify(answer), { status });
   };
   return { asked, fetch };
@@ -106,6 +106,22 @@ test('he writes down what he hears, and stops listening after two hours', async 
   assert.equal(await voiceWith({ heard: '' }).voice.hear(Buffer.from('wind'), 'audio/webm'), '');
 });
 
+test('he listens for English, and for what else the visitor reads', async () => {
+  assert.deepEqual(languages(), ['en']);
+  assert.deepEqual(languages('en-US,en;q=0.9'), ['en']);
+  assert.deepEqual(languages('tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'), ['en', 'tr']);
+  assert.deepEqual(languages('fil-PH, *;q=0.1, xx, DE;q=0.5'), ['en', 'de'], 'Filipino is not Finnish');
+  assert.equal(languages('de,fr,es,it,nl,pl').length, 5);
+
+  const { voice, asked } = voiceWith();
+  await voice.hear(Buffer.from('soup'), 'audio/webm', 'en-GB');
+  assert.equal(asked[0].options.language, 'en');
+  assert.deepEqual(asked[0].guesses, [], 'nothing to guess');
+  await voice.hear(Buffer.from('soup'), 'audio/webm', 'tr,en;q=0.5');
+  assert.equal(asked[1].options.language, undefined);
+  assert.deepEqual(asked[1].guesses, ['en', 'tr']);
+});
+
 test('he can pronounce everything he knows by heart, and mumbles in other languages', () => {
   const { ON_THE_LIST, WELCOME, LEFT, GIFTS, PROOF, CLOSED, greeting } = lines;
   const greetings = [0, 1, 2].flatMap((seed) => [{ nap: 0, seed }, { nap: 48 * MINUTE, seed }, { nap: 0, seed, nickname: 'The Meteor', last: 'out' }].map(greeting));
@@ -148,6 +164,7 @@ test('a visit out loud', async () => {
   assert.equal((await fetch(`${base}/api/voice`)).status, 404);
 
   assert.deepEqual(await (await post('/api/hear', 'sound', cookie, 'audio/webm')).json(), { text: 'I like your work.' });
+  assert.equal(asked.at(-1).options.language, 'en', 'a visitor who says nothing about languages');
   assert.equal(club.book.guests[cookie.split('=')[1]].knock.lines.length, 0, 'hearing is not saying');
   assert.equal((await post('/api/hear', { text: 'words' }, cookie)).status, 415);
   assert.equal((await post('/api/hear', 'x'.repeat(500_000), cookie, 'audio/webm')).status, 413);

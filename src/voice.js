@@ -19,6 +19,19 @@ const AT_ONCE = 6; // sentences. The connectors carry only so much at a time, an
 const ENGLISH = /\b(the|you|your|that|this|what|with|have|are|and|of|for|not|there|they|to|my|it|he|on)\b/gi;
 const NOT_ENGLISH = /\b(el|los|que|una|por|para|und|der|das|nicht|ich|ist|les|je|vous|est|pas|het|een|niet|che|non|sono|bir|ve|bu|uma)\b/gi;
 
+/** What his ears can tell apart: https://developers.deepgram.com/docs/language-detection */
+const KNOWN = new Set('bg ca cs da de el en es et fi fr hi hu id it ja ko lt lv ms nl no pl pt ro ru sk sv th tr uk vi zh'.split(' '));
+
+/**
+ * Two short words are not enough to guess a language from: "chocolate pudding" came out as Portuguese. So he listens for
+ * English, and for whatever else the visitor's browser says they read.
+ * @param {string} [accept] the Accept-Language header
+ */
+export function languages(accept = '') {
+  const read = accept.toLowerCase().split(',').map((one) => one.match(/^\s*([a-z]{2})(?![a-z])/)?.[1]);
+  return [...new Set(['en', ...read])].filter((code) => KNOWN.has(code)).slice(0, 5);
+}
+
 /** His voice only knows English. In other languages he mumbles, and one can still read him. */
 export function canPronounce(text) {
   const count = (what) => text.match(what)?.length ?? 0;
@@ -116,9 +129,10 @@ export class Voice {
   }
 
   /** @returns {Promise<string>} what was said, in writing. Empty when it was only the wind */
-  async hear(recording, type) {
+  async hear(recording, type, accept) {
     if (this.#today.seconds >= SECONDS_A_DAY) throw new Error('heard enough for one day');
-    const response = await this.#call('v1/listen', { model: 'nova-3', smart_format: true, detect_language: true }, type, recording);
+    const spoken = languages(accept);
+    const response = await this.#call('v1/listen', { model: 'nova-3', smart_format: true, ...(spoken.length > 1 ? { detect_language: spoken } : { language: 'en' }) }, type, recording);
     const { results, metadata } = await response.json();
     this.#today.seconds += Math.ceil(metadata?.duration ?? 12);
     this.store.save();
@@ -127,7 +141,8 @@ export class Voice {
 
   async #call(what, options, type, body) {
     // mip_opt_out: what is said at this door is not for training anybody else's models
-    const response = await this.fetch(`${this.url}/${what}?${new URLSearchParams({ ...options, mip_opt_out: true })}`, {
+    const query = new URLSearchParams(Object.entries({ ...options, mip_opt_out: true }).flatMap(([name, value]) => [value].flat().map((one) => [name, one])));
+    const response = await this.fetch(`${this.url}/${what}?${query}`, {
       method: 'POST',
       headers: { 'content-type': type },
       body,
